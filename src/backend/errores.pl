@@ -1,0 +1,18 @@
+:- module(errores, [error_info/5]).
+
+% error_info(Tipo, Descripcion, ReglaViolada, Correccion, PlantillaEjercicio)
+% Plantillas usan ~w para sustitución de número
+
+% Error de edad: "je suis X ans" en lugar de "j'ai X ans"
+error_info(edad,
+    'Error de edad: en francés la expresión de edad usa "avoir" (tener), no "être" (ser).',
+    'La oración "je suis 25 ans" significa literalmente "yo soy 25 años". La forma correcta es "j\'ai 25 ans" (yo tengo 25 años).',
+    'je suis E ans -> j\'ai E ans',
+    'Completa: J\'___ ~w ans').
+
+% Error subjuntivo después de il faut que
+error_info(subjuntivo,
+    'Error de subjuntivo: tras "il faut que" se debe usar el subjuntivo.',
+    'Ejemplo incorrecto: "Il faut que tu vienes". Correcto: "Il faut que tu viennes".',
+    'vienes -> viennes',
+    'Corrige: "Il faut que tu ___" viennes').
