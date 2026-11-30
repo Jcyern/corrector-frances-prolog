@@ -2,6 +2,7 @@
 
 :- use_module(tokenizar).
 :- use_module(errores).
+:- use_module(elision).
 
 % detectar(+Texto, -Errores)
 % Errores = [error(Tipo, Pos, Dato, Descripcion)]
@@ -10,7 +11,9 @@ detectar(Texto, Errores) :-
     findall(
         error(edad, Pos, Edad, Descripcion),
         error_edad(Tokens, Pos, Edad, Descripcion),
-        Errores).
+        ErroresEdad),
+    elision:detectar_elision(Texto, ErroresElision),
+    append(ErroresEdad, ErroresElision, Errores).
 
 error_edad(Tokens, Pos, Edad, Descripcion) :-
     append(Antes, [je,suis,E|_Despues], Tokens),

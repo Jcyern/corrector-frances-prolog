@@ -10,6 +10,13 @@ error_info(edad,
     'je suis E ans -> j\'ai E ans',
     'Completa: J\'___ ~w ans').
 
+% Error de elisión: "je me appelle" en lugar de "je m'appelle"
+error_info(elision,
+    'Error de elisión: ante vocal (o h muda), palabras como je/me/te/se/le/la/de/ne/que/ce pierden su vocal y llevan apóstrofo.',
+    'Ejemplos: "je me appelle" -> "je m\'appelle"; "le enfant" -> "l\'enfant"; "que il" -> "qu\'il".',
+    'clítico + vocal -> clítico + apóstrofo + vocal',
+    'Corrige: Je me appelle -> Je m\'appelle').
+
 % Error subjuntivo después de il faut que
 error_info(subjuntivo,
     'Error de subjuntivo: tras "il faut que" se debe usar el subjuntivo.',
