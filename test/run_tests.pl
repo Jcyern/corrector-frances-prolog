@@ -1,33 +1,24 @@
 :- use_module(library(plunit)).
-:- [src/main].
-:- use_module('src/tokenizar.pl').
 
-:- begin_tests(main_tests).
+:- use_module('../src/backend/tokenizar.pl').
+:- use_module('../src/backend/detector.pl').
+:- use_module('../src/backend/corrector.pl').
+:- use_module('../src/backend/ejercicios.pl').
+:- use_module('../src/backend/api.pl').
 
-test(sumar_dos_tres_es_cinco) :-
-    sumar(2, 3, 5).
-
-test(es_par_cuatro) :-
-    es_par(4).
-
-test(es_impar_cinco) :-
-    \+ es_par(5).
-
-:- end_tests(main_tests).
-
-:- begin_tests(tokenizar_tests).
+:- begin_tests(tokenizar).
 
 test(texto_a_atomo_numero) :-
-    texto_a_atomo(25, '25').
+    tokenizar:texto_a_atomo(25, '25').
 
 test(texto_a_atomo_flotante) :-
-    texto_a_atomo(3.5, '3.5').
+    tokenizar:texto_a_atomo(3.5, '3.5').
 
 test(texto_a_atomo_string) :-
-    texto_a_atomo("hola", hola).
+    tokenizar:texto_a_atomo("hola", hola).
 
 test(texto_a_atomo_atomo) :-
-    texto_a_atomo(hola, hola).
+    tokenizar:texto_a_atomo(hola, hola).
 
 test(atom_number_parsea) :-
     atom_number('25', 25).
@@ -36,18 +27,59 @@ test(atom_number_rechaza_texto) :-
     \+ atom_number(hola, _).
 
 test(tokenizar_oracion) :-
-    tokenizar("Je suis 25 ans.", [je,suis,'25',ans]).
+    tokenizar:tokenizar("Je suis 25 ans.", [je,suis,'25',ans]).
 
 test(tokenizar_apostrofo) :-
-    tokenizar('J\'ai 25 ans', [j,ai,'25',ans]).
+    tokenizar:tokenizar('J\'ai 25 ans', [j,ai,'25',ans]).
 
 test(tokenizar_vacia) :-
-    tokenizar("", []).
+    tokenizar:tokenizar("", []).
 
 test(tokenizar_solo_puntuacion) :-
-    tokenizar("...!", []).
+    tokenizar:tokenizar("...!", []).
 
 test(tokenizar_numero_suelto) :-
-    tokenizar(25, ['25']).
+    tokenizar:tokenizar(25, ['25']).
 
-:- end_tests(tokenizar_tests).
+:- end_tests(tokenizar).
+
+:- begin_tests(detector).
+
+test(detecta_edad) :-
+    detector:detectar('je suis 25 ans', [error(edad, 0, 25, _)]).
+
+test(detecta_edad_con_contexto) :-
+    detector:detectar('bonjour je suis 30 ans', [error(edad, 1, 30, _)]).
+
+test(sin_errores) :-
+    detector:detectar('j\'ai 25 ans', []).
+
+:- end_tests(detector).
+
+:- begin_tests(corrector).
+
+test(corrige_edad) :-
+    corrector:corregir(edad, 'je suis 25 ans', Corregida),
+    Corregida == "j'ai 25 ans".
+
+:- end_tests(corrector).
+
+:- begin_tests(ejercicios).
+
+test(ejercicio_edad) :-
+    ejercicios:generar_ejercicio(edad, E),
+    E == 'Completa: J\'___ ~w ans'.
+
+:- end_tests(ejercicios).
+
+:- begin_tests(api).
+
+test(diagnostico_completo) :-
+    api:diagnosticar('je suis 25 ans', Resultado),
+    Resultado = [diagnostico(edad, 0, _Desc, _Regla, Corregida, _Ejercicio)],
+    Corregida == "j'ai 25 ans".
+
+test(diagnostico_sin_errores) :-
+    api:diagnosticar('j\'ai 25 ans', []).
+
+:- end_tests(api).
