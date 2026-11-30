@@ -44,13 +44,41 @@ Demo no interactiva:
 swipl -s src/main.pl -g cli:demo -t halt
 ```
 
-Interfaz web (http://localhost:8080):
+### Interfaz web (visual)
 
-```bash
-swipl -s src/main.pl -g serve -t halt
-```
+1. Desde la **raíz del proyecto**, levanta el servidor:
 
-Ejecutar pruebas unitarias:
+   ```bash
+   swipl -s src/main.pl -g serve -t halt
+   ```
+
+   Debe mostrar: `Servidor iniciado en http://localhost:8080`.
+   La terminal queda ocupada sirviendo (para detenerlo: `Ctrl+C`).
+
+2. Abre el navegador en:
+
+   ```
+   http://localhost:8080
+   ```
+
+3. Escribe una oración en el formulario y pulsa **Analizar**. Ejemplos:
+
+   | Oración | Resultado esperado |
+   |---|---|
+   | `je suis 25 ans` | Detecta error `edad` y corrige a `j'ai 25 ans` |
+   | `j'ai 25 ans` | "No se detectaron errores de francés" |
+
+4. Alternativa sin navegador (en otra terminal):
+
+   ```bash
+   curl -s http://localhost:8080/ | head -c 300
+   curl -s -X POST --data-urlencode 'texto=je suis 25 ans' http://localhost:8080/analizar
+   ```
+
+> Si el puerto 8080 está ocupado, cámbialo en `servidor/0` de
+> `src/frontend/web.pl` (`http_server(http_dispatch, [port(8080)])`).
+
+### Ejecutar pruebas unitarias
 
 ```bash
 swipl -s test/run_tests.pl -g run_tests -t halt
