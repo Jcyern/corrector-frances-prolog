@@ -14,3 +14,7 @@ __prolog__/
 # Build / temp
 *.log
 tmp/
+
+# Notas de planificación (locales)
+PLAN.md
+Orientacion.md
