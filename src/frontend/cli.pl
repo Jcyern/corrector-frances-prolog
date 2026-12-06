@@ -25,15 +25,18 @@ demo :-
     mostrar_resultado(Resultado).
 
 % --- Presentación de resultados (I/O) ---
-mostrar_resultado([]) :-
+mostrar_resultado(resultado([], _Corregida)) :-
     format('No se detectaron errores de francés~n').
-mostrar_resultado(Resultados) :-
-    Resultados \== [],
+
+mostrar_resultado(resultado(Diagnosticos, Corregida)) :-
+    Diagnosticos \== [],
     forall(
-        member(diagnostico(Tipo, _Pos, Desc, Regla, Corregida, Ejercicio), Resultados),
-        ( format('Error detectado (~w):~n', [Tipo]),
+        member(diagnostico(Tipo, span(TokIni, TokFin, _, _),
+                           Desc, Regla, Correccion, Ejercicio), Diagnosticos),
+        ( format('Error detectado (~w) [tokens ~w-~w]:~n', [Tipo, TokIni, TokFin]),
           format('~a~n', [Desc]),
           format('Regla violada: ~a~n', [Regla]),
-          format('Corrección: ~a~n', [Corregida]),
+          format('Corrección: ~a~n', [Correccion]),
           format('Ejercicio: ~a~n~n', [Ejercicio])
-        )).
+        )),
+    format('Oración corregida: ~a~n', [Corregida]).

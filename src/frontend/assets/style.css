@@ -275,6 +275,31 @@ body {
   border-radius: var(--radius-sm);
 }
 
+/* --- Resaltado y corrección global --- */
+.analyzed .hl {
+  padding: 1px 3px;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-bottom: 2px solid var(--danger);
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.corrected {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.corrected strong {
+  display: inline-block;
+  padding: 4px 10px;
+  color: var(--success-dark);
+  background: var(--success-soft);
+  border-radius: var(--radius-sm);
+  font-size: 1.02rem;
+}
+
 /* --- Footer --- */
 .site-footer {
   margin-top: 44px;

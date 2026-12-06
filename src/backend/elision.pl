@@ -1,31 +1,34 @@
-:- module(elision, [detectar_elision/2, corregir_elision/2]).
+:- module(elision,
+          [ detectar_elision/2,
+            detectar_elision_tokens/2,
+            corregir_elision/2
+          ]).
 
 :- use_module(tokenizar).
-:- use_module(errores).
 
-% detectar_elision(+Texto, -Errores)
-% Errores = [error(elision, Pos, Forma, Descripcion)]
+% detectar_elision_tokens(+Toks, -Hallazgos)
+% Toks son tok/5. Emite hallazgo(elision, TokIni, TokFin, [Nuevo]).
 % Regla: un clítico (o su prefijo elidido) seguido de una palabra que
 % empieza por vocal debe llevar apóstrofo. También "si" ante "il"/"ils".
-detectar_elision(Texto, Errores) :-
-    tokenizar:tokenizar(Texto, Tokens),
-    findall(
-        error(elision, Pos, Forma, Descripcion),
-        ( error_elision(Tokens, Pos, Forma),
-          errores:error_info(elision, Descripcion, _, _, _)
+detectar_elision_tokens(Toks, Hallazgos) :-
+    findall(hallazgo(elision, IA, IB1, [Nuevo]),
+        ( append(_, [tok(A, IA, _, _, _), tok(B, IB, _, _, _)|_], Toks),
+          (   ( clitico_elidible(A), empieza_vocal(B) )
+          ;   ( A == si, memberchk(B, [il, ils]) )
+          ),
+          IB1 is IB + 1,
+          prefijo_elidido(A, Prefijo),
+          atomic_list_concat([Prefijo, '\'', B], Nuevo)
         ),
-        Errores).
+        Hallazgos).
 
-error_elision(Tokens, Pos, Forma) :-
-    append(Antes, [A,B|_Despues], Tokens),
-    (   ( clitico_elidible(A), empieza_vocal(B) )
-    ;   ( A == si, memberchk(B, [il,ils]) )
-    ),
-    length(Antes, Pos),
-    Forma = A.
+% Compatibilidad: recibe el texto, tokeniza y delega.
+detectar_elision(Texto, Hallazgos) :-
+    tokenizar:tokenizar_con_pos(Texto, Toks),
+    detectar_elision_tokens(Toks, Hallazgos).
 
 % corregir_elision(+Original, -Corregida)
-% Fusiona cada par clítico+vocal en una sola palabra con apóstrofo.
+% Conveniencia: aplica solo las elisiones sobre la oración.
 corregir_elision(Original, Corregida) :-
     tokenizar:tokenizar(Original, Tokens),
     elidir_tokens(Tokens, Nuevos),

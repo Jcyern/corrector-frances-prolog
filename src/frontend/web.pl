@@ -8,6 +8,8 @@
 :- use_module(library(http/http_parameters)).
 :- use_module(library(http/http_files)).
 :- use_module(library(http/html_write)).
+:- use_module(library(lists)).
+:- use_module(library(apply)).
 :- use_module('../backend/api.pl').
 
 :- http_handler(root(.), pagina_inicial, []).
@@ -65,12 +67,15 @@ pagina_inicial(_Request) :-
 % --- Ruta: Procesar análisis y mostrar resultados ---
 pagina_resultado(Request) :-
     http_parameters(Request, [ texto(Texto, [default('')]) ]),
-    api:diagnosticar(Texto, Resultado),
-    length(Resultado, N),
+    api:diagnosticar(Texto, resultado(Diagnosticos, Corregida)),
+    length(Diagnosticos, N),
     (   N =:= 0 ->
         Titulo = 'Sin errores detectados'
     ;   format(atom(Titulo), 'Se encontraron ~w error(es)', [N])
     ),
+    texto_string(Texto, TextoS),
+    resaltar(TextoS, Diagnosticos, Fragmentos),
+    frags_terms(Fragmentos, Terminos),
     reply_html_page(
         [ title('Resultado - Francés'),
           meta([name('viewport'), content('width=device-width, initial-scale=1')]),
@@ -79,11 +84,13 @@ pagina_resultado(Request) :-
         [ div(class('page'),
             [ \cabecera_sitio,
               main(class('content'),
-                [ section(class('card'), \formulario(Texto)),
+                [ section(class('card'), \formulario(TextoS)),
                   section(class('results'),
                     [ h2(class('results-title'), Titulo),
-                      p(class('analyzed'), ['Oración analizada: ', em(Texto)]),
-                      \resultados(Resultado)
+                      p(class('analyzed'), ['Oración analizada: '|Terminos]),
+                      p(class('corrected'),
+                        ['Oración corregida: ', strong(Corregida)]),
+                      \resultados(Diagnosticos)
                     ])
                 ]),
               \pie_sitio
@@ -102,14 +109,9 @@ resultados([]) -->
       ])).
 resultados([Diagnostico|Resto]) -->
     resultado_item(Diagnostico),
-    resultados_resto(Resto).
+    resultados(Resto).
 
-resultados_resto([]) --> [].
-resultados_resto([Diagnostico|Resto]) -->
-    resultado_item(Diagnostico),
-    resultados_resto(Resto).
-
-resultado_item(diagnostico(Tipo, _Pos, Desc, Regla, Corregida, Ejercicio)) -->
+resultado_item(diagnostico(Tipo, _Span, Desc, Regla, Correccion, Ejercicio)) -->
     { atomic_list_concat(['Error detectado: ', Tipo], Titulo) },
     html(div(class('result result--error'),
       [ div(class('result__head'),
@@ -126,10 +128,70 @@ resultado_item(diagnostico(Tipo, _Pos, Desc, Regla, Corregida, Ejercicio)) -->
           ]),
         div(class('result__section'),
           [ h4(class('result__label'), 'Corrección'),
-            p(class('result__correction'), Corregida)
+            p(class('result__correction'), Correccion)
           ]),
         div(class('result__section'),
           [ h4(class('result__label'), 'Ejercicio'),
             p(class('result__exercise'), Ejercicio)
           ])
       ])).
+
+% --- Resaltado del error en la oración original ---
+
+texto_string(T, S) :- string(T), !, S = T.
+texto_string(T, S) :- atom(T), !, atom_string(T, S).
+texto_string(T, S) :- number(T), !, number_string(T, S).
+
+% resaltar(+Texto, +Diagnosticos, -Fragmentos)
+% Fragmentos = [texto(Str) | marcado(Str)]
+resaltar(Texto, Diagnosticos, Fragmentos) :-
+    findall(CI-CF,
+        member(diagnostico(_, span(_, _, CI, CF), _, _, _, _), Diagnosticos),
+        Rangos0),
+    merge_rangos(Rangos0, Rangos),
+    string_chars(Texto, Chars),
+    trocear(Chars, 0, Rangos, Fragmentos).
+
+% Fusiona rangos que se solapan o tocan para no producir marcas partidas.
+merge_rangos(Rs, Merged) :-
+    msort(Rs, Sorted),
+    fusionar(Sorted, Merged).
+
+fusionar([], []).
+fusionar([R|Rs], Merged) :- fusionar_cola(R, Rs, Merged).
+
+fusionar_cola(R, [], [R]).
+fusionar_cola(CI-CF, [CI2-CF2|Rs], Merged) :-
+    (   CI2 =< CF
+    ->  CFn is max(CF, CF2),
+        fusionar_cola(CI-CFn, Rs, Merged)
+    ;   Merged = [CI-CF|Ms],
+        fusionar_cola(CI2-CF2, Rs, Ms)
+    ).
+
+trocear(Chars, _, [], Fragmentos) :-
+    (   Chars == []
+    ->  Fragmentos = []
+    ;   string_chars(S, Chars),
+        Fragmentos = [texto(S)]
+    ).
+trocear(Chars, Pos, [CI-CF|Rangos], Fragmentos) :-
+    LargoAntes is CI - Pos,
+    LargoAntes >= 0,
+    length(Antes, LargoAntes),
+    append(Antes, Resto, Chars),
+    LargoErr is CF - CI,
+    length(Err, LargoErr),
+    append(Err, Despues, Resto),
+    string_chars(SAntes, Antes),
+    string_chars(SErr, Err),
+    PosFin is CF,
+    trocear(Despues, PosFin, Rangos, FragsResto),
+    (   Antes == []
+    ->  Fragmentos = [marcado(SErr)|FragsResto]
+    ;   Fragmentos = [texto(SAntes), marcado(SErr)|FragsResto]
+    ).
+
+frags_terms([], []).
+frags_terms([texto(S)|Fs], [S|Ts]) :- frags_terms(Fs, Ts).
+frags_terms([marcado(S)|Fs], [mark(class('hl'), S)|Ts]) :- frags_terms(Fs, Ts).

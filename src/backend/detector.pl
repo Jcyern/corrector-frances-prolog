@@ -1,22 +1,53 @@
 :- module(detector, [detectar/2]).
 
 :- use_module(tokenizar).
-:- use_module(errores).
 :- use_module(elision).
 
-% detectar(+Texto, -Errores)
-% Errores = [error(Tipo, Pos, Dato, Descripcion)]
-detectar(Texto, Errores) :-
-    tokenizar:tokenizar(Texto, Tokens),
-    findall(
-        error(edad, Pos, Edad, Descripcion),
-        error_edad(Tokens, Pos, Edad, Descripcion),
-        ErroresEdad),
-    elision:detectar_elision(Texto, ErroresElision),
-    append(ErroresEdad, ErroresElision, Errores).
+% --- Registro de reglas (base de conocimiento del motor) ---
+% regla(+Tipo, +Nivel, +Detector)
+%   Nivel ∈ tokens | ast | ambos
+%   Detector = Modulo:Nombre  (se invoca con call/3 según el nivel)
+regla(edad,    tokens, detector:detector_edad).
+regla(elision, tokens, elision:detectar_elision_tokens).
 
-error_edad(Tokens, Pos, Edad, Descripcion) :-
-    append(Antes, [je,suis,E|_Despues], Tokens),
+% detectar(+Texto, -Hallazgos)
+% Hallazgos = [hallazgo(Tipo, TokIni, TokFin, Reemplazo)]
+%   TokIni/TokFin : intervalo [Ini,Fin) de tokens a sustituir.
+%   Reemplazo     : lista de tokens que sustituye ese intervalo.
+detectar(Texto, Hallazgos) :-
+    tokenizar:tokenizar_con_pos(Texto, Toks),
+    (   necesita_ast
+    ->  gramatica:parsear(Toks, AST)      % se conecta en la Fase B
+    ;   AST = ninguno
+    ),
+    findall(H,
+        ( regla(_Tipo, Nivel, Detector),
+          invocar(Nivel, Detector, Toks, AST, Hs),
+          member(H, Hs)
+        ),
+        Hallazgos).
+
+% ¿Alguna regla registrada requiere el árbol sintáctico?
+necesita_ast :-
+    regla(_, Nivel, _),
+    ( Nivel == ast ; Nivel == ambos ),
+    !.
+
+invocar(tokens, Detector, Toks, _,   Hs) :- call(Detector, Toks, Hs).
+invocar(ast,    Detector, _,    AST, Hs) :- call(Detector, AST, Hs).
+invocar(ambos,  Detector, Toks, AST, Hs) :- call(Detector, Toks, AST, Hs).
+
+% --- Detector de edad: "je suis X ans" ---
+% Sustituye los tokens [je, suis] por ["j'ai"]; conserva el resto.
+patron_edad(Toks, TokIni, TokFin, Edad) :-
+    append(_, [tok(je, IJ, _, _, _),
+               tok(suis, IS, _, _, _),
+               tok(E, _, _, _, _)|_], Toks),
     atom_number(E, Edad),
-    length(Antes, Pos),
-    errores:error_info(edad, Descripcion, _, _, _).
+    TokIni = IJ,
+    TokFin is IS + 1.
+
+detector_edad(Toks, Hallazgos) :-
+    findall(hallazgo(edad, TokIni, TokFin, ['j\'ai']),
+        patron_edad(Toks, TokIni, TokFin, _),
+        Hallazgos).

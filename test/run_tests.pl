@@ -48,42 +48,63 @@ test(tokenizar_salto_linea) :-
 test(tokenizar_tabulador) :-
     tokenizar:tokenizar('Je suis\t30 ans', [je,suis,'30',ans]).
 
+test(tokenizar_con_pos) :-
+    tokenizar:tokenizar_con_pos('Je suis 25 ans', T),
+    T == [ tok(je,   0, 1,  0,  2),
+           tok(suis, 1, 2,  3,  7),
+           tok('25', 2, 3,  8, 10),
+           tok(ans,  3, 4, 11, 14) ].
+
+test(tokenizar_con_pos_palabras) :-
+    tokenizar:tokenizar_con_pos('Je me appelle', T),
+    tokenizar:palabras_de_tokens(T, [je,me,appelle]).
+
 :- end_tests(tokenizar).
 
 :- begin_tests(detector).
 
 test(detecta_edad) :-
-    detector:detectar('je suis 25 ans', [error(edad, 0, 25, _)]).
+    detector:detectar('je suis 25 ans', [hallazgo(edad, 0, 2, _)]).
 
 test(detecta_edad_con_contexto) :-
-    detector:detectar('bonjour je suis 30 ans', [error(edad, 1, 30, _)]).
+    detector:detectar('bonjour je suis 30 ans', [hallazgo(edad, 1, 3, _)]).
 
 test(sin_errores) :-
     detector:detectar('j\'ai 25 ans', []).
 
 test(detecta_edad_con_salto_linea) :-
-    detector:detectar('Je suis 30\n ans', [error(edad, 0, 30, _)]).
+    detector:detectar('Je suis 30\n ans', [hallazgo(edad, 0, 2, _)]).
 
 test(detecta_edad_y_elision) :-
     detector:detectar('Je suis 30\n ans. Je me appelle JC', Errores),
-    memberchk(error(edad, 0, 30, _), Errores),
-    memberchk(error(elision, 5, me, _), Errores).
+    memberchk(hallazgo(edad, 0, 2, _), Errores),
+    memberchk(hallazgo(elision, 5, 7, _), Errores).
 
 :- end_tests(detector).
 
 :- begin_tests(elision).
 
 test(detecta_me_appelle) :-
-    elision:detectar_elision('je me appelle', [error(elision, 1, me, _)]).
+    elision:detectar_elision('je me appelle', [hallazgo(elision, 1, 3, _)]).
 
 test(detecta_apostrofo_faltante) :-
-    elision:detectar_elision('m appelle', [error(elision, 0, m, _)]).
+    elision:detectar_elision('m appelle', [hallazgo(elision, 0, 2, _)]).
 
 test(detecta_le_enfant) :-
-    elision:detectar_elision('le enfant', [error(elision, 0, le, _)]).
+    elision:detectar_elision('le enfant', [hallazgo(elision, 0, 2, _)]).
 
 test(detecta_si_il) :-
-    elision:detectar_elision('si il vient', [error(elision, 0, si, _)]).
+    elision:detectar_elision('si il vient', [hallazgo(elision, 0, 2, _)]).
+
+test(detecta_puisque_il) :-
+    elision:detectar_elision('puisque il vient', Hs),
+    Hs = [hallazgo(elision, 0, 2, [Nuevo])],
+    Nuevo == 'puisqu\'il'.
+
+test(detecta_jusque_il) :-
+    elision:detectar_elision('jusque il vient', Hs),
+    Hs = [hallazgo(elision, 0, 2, [Nuevo])],
+    Nuevo == 'jusqu\'il'.
 
 test(corrige_me_appelle) :-
     elision:corregir_elision('je me appelle', Corregida),
@@ -112,12 +133,28 @@ test(sin_falsos_positivos) :-
 :- begin_tests(corrector).
 
 test(corrige_edad) :-
-    corrector:corregir(edad, 'je suis 25 ans', Corregida),
+    corrector:corregir_texto('je suis 25 ans', Corregida),
     Corregida == "j'ai 25 ans".
 
 test(corrige_elision) :-
-    corrector:corregir(elision, 'je me appelle', Corregida),
+    corrector:corregir_texto('je me appelle', Corregida),
     Corregida == "je m'appelle".
+
+test(conserva_contexto) :-
+    corrector:corregir_texto('bonjour je suis 25 ans', Corregida),
+    Corregida == "bonjour j'ai 25 ans".
+
+test(compone_ediciones) :-
+    corrector:corregir_texto('je me appelle et je suis 25 ans', Corregida),
+    Corregida == "je m'appelle et j'ai 25 ans".
+
+test(corrige_puisque_il) :-
+    corrector:corregir_texto('puisque il vient', Corregida),
+    Corregida == "puisqu'il vient".
+
+test(corrige_jusque_il) :-
+    corrector:corregir_texto('jusque il vient', Corregida),
+    Corregida == "jusqu'il vient".
 
 :- end_tests(corrector).
 
@@ -132,11 +169,22 @@ test(ejercicio_edad) :-
 :- begin_tests(api).
 
 test(diagnostico_completo) :-
-    api:diagnosticar('je suis 25 ans', Resultado),
-    Resultado = [diagnostico(edad, 0, _Desc, _Regla, Corregida, _Ejercicio)],
+    api:diagnosticar('je suis 25 ans',
+        resultado([diagnostico(edad, span(0, 2, _, _),
+                               _Desc, _Regla, _Correccion, _Ejercicio)],
+                  Corregida)),
     Corregida == "j'ai 25 ans".
 
 test(diagnostico_sin_errores) :-
-    api:diagnosticar('j\'ai 25 ans', []).
+    api:diagnosticar('j\'ai 25 ans', resultado([], _)).
+
+test(api_conserva_contexto) :-
+    api:diagnosticar('bonjour je suis 25 ans', resultado(_, Corregida)),
+    Corregida == "bonjour j'ai 25 ans".
+
+test(api_compone_ediciones) :-
+    api:diagnosticar('je me appelle et je suis 25 ans', resultado(Diagnosticos, Corregida)),
+    length(Diagnosticos, 2),
+    Corregida == "je m'appelle et j'ai 25 ans".
 
 :- end_tests(api).
