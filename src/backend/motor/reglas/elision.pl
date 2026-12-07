@@ -4,7 +4,7 @@
             corregir_elision/2
           ]).
 
-:- use_module(tokenizar).
+:- use_module('../../texto/tokenizar').
 
 % detectar_elision_tokens(+Toks, -Hallazgos)
 % Toks son tok/5. Emite hallazgo(elision, TokIni, TokFin, [Nuevo]).

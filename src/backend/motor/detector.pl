@@ -1,7 +1,7 @@
 :- module(detector, [detectar/2]).
 
-:- use_module(tokenizar).
-:- use_module(elision).
+:- use_module('../texto/tokenizar').
+:- use_module(reglas/elision).
 
 % --- Registro de reglas (base de conocimiento del motor) ---
 % regla(+Tipo, +Nivel, +Detector)

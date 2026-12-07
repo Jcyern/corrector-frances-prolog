@@ -3,8 +3,8 @@
             aplicar_ediciones/3
           ]).
 
-:- use_module(tokenizar).
-:- use_module(detector).
+:- use_module('../texto/tokenizar').
+:- use_module('../motor/detector').
 
 % corregir_texto(+Texto, -Corregida)
 % Detecta todos los errores y aplica sus ediciones directamente sobre el

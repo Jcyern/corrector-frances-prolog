@@ -1,10 +1,10 @@
 :- module(api, [diagnosticar/2]).
 
-:- use_module(detector).
-:- use_module(errores).
-:- use_module(corrector).
-:- use_module(ejercicios).
-:- use_module(tokenizar).
+:- use_module(texto/tokenizar).
+:- use_module(motor/detector).
+:- use_module(correccion/corrector).
+:- use_module(conocimiento/errores).
+:- use_module(conocimiento/ejercicios).
 
 % diagnosticar(+Texto, -Resultado)
 % Resultado = resultado(Diagnosticos, OracionCorregida)

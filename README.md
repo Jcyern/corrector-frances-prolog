@@ -13,12 +13,18 @@ Declarativa.
 ```
 src/
   backend/            # Lógica del sistema experto (sin presentación)
-    tokenizar.pl      # oración -> lista de tokens
-    errores.pl        # base de conocimiento (error_info/5)
-    detector.pl       # motor de detección (detectar/2)
-    corrector.pl      # corrección de la oración (corregir_texto/2)
-    ejercicios.pl     # generación de ejercicios (generar_ejercicio/2)
     api.pl            # orquestador puro (diagnosticar/2)
+    texto/
+      tokenizar.pl    # oración -> lista de tokens
+    motor/
+      detector.pl     # motor de detección (detectar/2)
+      reglas/
+        elision.pl    # regla de elisión
+    correccion/
+      corrector.pl    # corrección de la oración (corregir_texto/2)
+    conocimiento/
+      errores.pl      # base de conocimiento (error_info/5)
+      ejercicios.pl   # generación de ejercicios (generar_ejercicio/2)
   frontend/           # Interfaces de usuario (I/O)
     cli.pl            # interfaz de línea de comandos (run/0, demo/0)
     web.pl            # servidor HTTP (servidor/0)

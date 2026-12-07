@@ -1,11 +1,11 @@
 :- use_module(library(plunit)).
 
-:- use_module('../src/backend/tokenizar.pl').
-:- use_module('../src/backend/detector.pl').
-:- use_module('../src/backend/corrector.pl').
-:- use_module('../src/backend/ejercicios.pl').
+:- use_module('../src/backend/texto/tokenizar.pl').
+:- use_module('../src/backend/motor/detector.pl').
+:- use_module('../src/backend/correccion/corrector.pl').
+:- use_module('../src/backend/conocimiento/ejercicios.pl').
 :- use_module('../src/backend/api.pl').
-:- use_module('../src/backend/elision.pl').
+:- use_module('../src/backend/motor/reglas/elision.pl').
 :- use_module('../src/frontend/web.pl').
 :- use_module('../src/frontend/cli.pl').
 
