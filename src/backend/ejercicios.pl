@@ -10,4 +10,4 @@ generar_ejercicio(Tipo, Ejercicio) :-
 
 % Ejemplo de uso
 % ?- generar_ejercicio(edad, E).
-% E = 'Completa: J\'___ ~w ans'.
+% E = 'Completa: J\'___ ans'.

@@ -25,7 +25,18 @@ detectar(Texto, Hallazgos) :-
           invocar(Nivel, Detector, Toks, AST, Hs),
           member(H, Hs)
         ),
-        Hallazgos).
+        Hallazgos0),
+    ordenar_hallazgos(Hallazgos0, Hallazgos).
+
+% Presenta los hallazgos en orden de aparición en el texto (no en orden de
+% regla). keysort/2 es estable: a igual posición se conserva el orden de regla.
+ordenar_hallazgos(Hs, Ordenados) :-
+    maplist(hallazgo_clave, Hs, Pares),
+    keysort(Pares, ParesOrdenados),
+    maplist(clave_hallazgo, ParesOrdenados, Ordenados).
+
+hallazgo_clave(hallazgo(Tipo, D, H, Rep), D-hallazgo(Tipo, D, H, Rep)).
+clave_hallazgo(_-Hallazgo, Hallazgo).
 
 % ¿Alguna regla registrada requiere el árbol sintáctico?
 necesita_ast :-
@@ -38,12 +49,16 @@ invocar(ast,    Detector, _,    AST, Hs) :- call(Detector, AST, Hs).
 invocar(ambos,  Detector, Toks, AST, Hs) :- call(Detector, Toks, AST, Hs).
 
 % --- Detector de edad: "je suis X ans" ---
+% Exige la palabra "ans" y una edad entera: "je suis 25 pommes" o
+% "je suis 3.5 ans" no son el error buscado.
 % Sustituye los tokens [je, suis] por ["j'ai"]; conserva el resto.
 patron_edad(Toks, TokIni, TokFin, Edad) :-
     append(_, [tok(je, IJ, _, _, _),
                tok(suis, IS, _, _, _),
-               tok(E, _, _, _, _)|_], Toks),
+               tok(E, _, _, _, _),
+               tok(ans, _, _, _, _)|_], Toks),
     atom_number(E, Edad),
+    integer(Edad),
     TokIni = IJ,
     TokFin is IS + 1.
 

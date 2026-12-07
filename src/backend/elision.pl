@@ -107,9 +107,39 @@ prefijo_elidido(lorsqu, lorsqu).
 prefijo_elidido(puisqu, puisqu).
 prefijo_elidido(quoiqu, quoiqu).
 
+% Palabras con h muda (se eliden): l'homme, l'heure, l'hôpital...
+% Las h aspiradas (le hibou, le héros, le hasard...) no están aquí a propósito:
+% ante una h desconocida no se elide, para no generar falsos positivos.
+h_muda(homme).      h_muda(hommes).
+h_muda(heure).      h_muda(heures).
+h_muda(hôpital).    h_muda(hôpitaux).
+h_muda(hôtel).      h_muda(hôtels).
+h_muda(hiver).
+h_muda(herbe).      h_muda(herbes).
+h_muda(habitude).   h_muda(habitudes).
+h_muda(huile).      h_muda(huiles).
+h_muda(honneur).    h_muda(honneurs).
+h_muda(humanité).
+h_muda(histoire).   h_muda(histoires).
+h_muda(heureux).    h_muda(heureuse).  h_muda(heureuses).
+h_muda(habiter).    h_muda(habite).    h_muda(habites).  h_muda(habitent).
+h_muda(hésiter).    h_muda(hésite).    h_muda(hésites).  h_muda(hésitent).
+
+% Vocal inicial. La "y" es vocal cuando suena como tal ("y", "il y a") pero
+% consonántica ante vocal ("yacht", "yole", "yeux", "yoga").
 empieza_vocal(Token) :-
-    atom_chars(Token, [C|_]),
-    vocal(C).
+    atom_chars(Token, [C|Resto]),
+    (   C == h
+    ->  h_muda(Token)
+    ;   vocal(C),
+        (   C == y
+        ->  y_vocal(Resto)
+        ;   true
+        )
+    ).
+
+y_vocal([]).
+y_vocal([C|_]) :- \+ vocal(C).
 
 vocal(a). vocal(e). vocal(i). vocal(o). vocal(u). vocal(y).
 vocal('à'). vocal('â'). vocal('ä').

@@ -7,15 +7,69 @@
 :- use_module(detector).
 
 % corregir_texto(+Texto, -Corregida)
-% Detecta todos los errores y aplica sus ediciones sobre los tokens,
-% componiéndolas en una sola oración corregida.
+% Detecta todos los errores y aplica sus ediciones directamente sobre el
+% texto original, de modo que se conservan mayúsculas, puntuación y espacios
+% ajenos al error ("Je suis 25 ans." -> "J'ai 25 ans.").
 corregir_texto(Texto, Corregida) :-
     detector:detectar(Texto, Hallazgos),
     tokenizar:tokenizar_con_pos(Texto, Toks),
-    tokenizar:palabras_de_tokens(Toks, Palabras),
-    aplicar_ediciones(Palabras, Hallazgos, Resultado),
-    atomic_list_concat(Resultado, ' ', Atom),
-    atom_string(Atom, Corregida).
+    aplicar_ediciones_texto(Texto, Toks, Hallazgos, Corregida).
+
+% aplicar_ediciones_texto(+Texto, +Toks, +Hallazgos, -Corregida)
+% Reconstruye la oración empalmando los caracteres originales con los
+% reemplazos de cada hallazgo. Los spans inválidos se ignoran para que una
+% regla defectuosa no tumbe toda la corrección.
+aplicar_ediciones_texto(Texto, Toks, Hallazgos, Corregida) :-
+    sort_hallazgos(Hallazgos, Ordenados0),
+    sin_solape(Ordenados0, Ordenados),
+    tokenizar:texto_a_atomo(Texto, Atom),
+    atom_string(Atom, Original),
+    string_chars(Original, Chars),
+    editar_chars(Chars, 0, Toks, Ordenados, Resultado),
+    string_chars(Corregida, Resultado).
+
+editar_chars(Chars, _, _, [], Chars) :- !.
+editar_chars(Chars, Pos, Toks, [hallazgo(_, D, H, Rep)|Resto], Out) :-
+    (   span_valido(D, H, Toks),
+        nth0(D, Toks, tok(_, _, _, CI0, _)),
+        FinTok is H - 1,
+        nth0(FinTok, Toks, tok(_, _, _, _, CF)),
+        CI0 >= Pos
+    ->  CI = CI0,
+        LargoAntes is CI - Pos,
+        tomar(Chars, LargoAntes, Antes, TrasIni),
+        LargoErr is CF - CI,
+        tomar(TrasIni, LargoErr, Err, TrasErr),
+        reemplazo_chars(Rep, Err, RepChars),
+        append(Antes, RepChars, Out1),
+        editar_chars(TrasErr, CF, Toks, Resto, Out2),
+        append(Out1, Out2, Out)
+    ;   % Span fuera de rango o solapado: se omite esa edición.
+        editar_chars(Chars, Pos, Toks, Resto, Out)
+    ).
+
+tomar(Lista, N, Tomados, Resto) :-
+    length(Tomados, N),
+    append(Tomados, Resto, Lista).
+
+% Construye el texto de reemplazo. Si el tramo original empezaba en mayúscula
+% ("Je"), el reemplazo también ("J'ai").
+reemplazo_chars(Rep, Err, RepChars) :-
+    atomic_list_concat(Rep, ' ', Atom),
+    atom_chars(Atom, Chars0),
+    (   Err = [C0|_],
+        char_type(C0, upper),
+        Chars0 = [R0|Rs]
+    ->  upcase_atom(R0, RU),
+        RepChars = [RU|Rs]
+    ;   RepChars = Chars0
+    ).
+
+span_valido(D, H, Lista) :-
+    integer(D), integer(H),
+    D >= 0, H > D,
+    length(Lista, N),
+    H =< N.
 
 % aplicar_ediciones(+Palabras, +Hallazgos, -Resultado)
 % Los hallazgos usan índices de token; se aplican de izquierda a derecha
@@ -27,13 +81,17 @@ aplicar_ediciones(Palabras, Hallazgos, Resultado) :-
 
 aplicar(Palabras, _, [], Palabras) :- !.
 aplicar(Palabras, Off, [hallazgo(_, D, H, Rep)|Resto], Resultado) :-
-    D2 is D + Off,
-    H2 is H + Off,
-    reemplazar(Palabras, D2, H2, Rep, Palabras2),
-    Largo is H - D,
-    length(Rep, LR),
-    Off2 is Off + (LR - Largo),
-    aplicar(Palabras2, Off2, Resto, Resultado).
+    (   integer(D), integer(H),
+        D2 is D + Off,
+        H2 is H + Off,
+        span_valido(D2, H2, Palabras)
+    ->  reemplazar(Palabras, D2, H2, Rep, Palabras2),
+        Largo is H - D,
+        length(Rep, LR),
+        Off2 is Off + (LR - Largo),
+        aplicar(Palabras2, Off2, Resto, Resultado)
+    ;   aplicar(Palabras, Off, Resto, Resultado)
+    ).
 
 % reemplazar(+Lista, +Desde, +Hasta, +Reemplazo, -Nuevo)
 reemplazar(Lista, D, H, Rep, Nuevo) :-
