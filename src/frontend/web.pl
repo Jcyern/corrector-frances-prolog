@@ -21,7 +21,8 @@
    http_handler('/assets/', http_reply_from_files(AssetsDir, []), [prefix]).
 
 servidor :-
-    http_server(http_dispatch, [port(8080)]),
+    % Solo accesible desde la máquina local: port(Dirección:Puerto).
+    http_server(http_dispatch, [port('127.0.0.1':8080)]),
     format('Servidor iniciado en http://localhost:8080~n'),
     thread_get_message(_).
 
@@ -99,6 +100,8 @@ pagina_resultado(Request) :-
         ]).
 
 % --- Renderizado de resultados (DCG sobre html_write) ---
+% El bloque "sin errores" solo se emite cuando la lista está vacía. La
+% recursión usa resultados_items//1 para no pintarlo después de cada error.
 resultados([]) -->
     html(div(class('result result--ok'),
       [ div(class('result__icon'), '✅'),
@@ -109,14 +112,18 @@ resultados([]) -->
       ])).
 resultados([Diagnostico|Resto]) -->
     resultado_item(Diagnostico),
-    resultados(Resto).
+    resultados_items(Resto).
+
+resultados_items([]) --> [].
+resultados_items([Diagnostico|Resto]) -->
+    resultado_item(Diagnostico),
+    resultados_items(Resto).
 
 resultado_item(diagnostico(Tipo, _Span, Desc, Regla, Correccion, Ejercicio)) -->
     { atomic_list_concat(['Error detectado: ', Tipo], Titulo) },
     html(div(class('result result--error'),
       [ div(class('result__head'),
-          [ span(class('badge'), Tipo),
-            h3(class('result__title'), Titulo)
+          [ h3(class('result__title'), Titulo)
           ]),
         div(class('result__section'),
           [ h4(class('result__label'), 'Por qué'),

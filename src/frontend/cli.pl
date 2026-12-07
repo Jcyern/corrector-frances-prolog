@@ -1,4 +1,4 @@
-:- module(cli, [run/0, demo/0]).
+:- module(cli, [run/0, demo/0, opcion_de_linea/2]).
 
 :- use_module('../backend/api.pl').
 
@@ -8,16 +8,32 @@ run :-
     format('1. Probar con "je suis 25 ans"~n'),
     format('2. Introducir una oración~n'),
     format('Opción: '),
-    read(Opcion),
-    (   Opcion =:= 1 ->
-        demo
-    ;   Opcion =:= 2 ->
-        format('Introduce una oración en francés: '),
-        read_line_to_string(user_input, Oracion),
-        api:diagnosticar(Oracion, Resultado),
-        mostrar_resultado(Resultado)
-    ;   format('Opción no válida~n')
+    read_line_to_string(user_input, Linea0),
+    (   Linea0 == end_of_file
+    ->  format('Entrada cancelada~n')
+    ;   (   opcion_de_linea(Linea0, Opcion)
+        ->  ejecutar_opcion(Opcion)
+        ;   format('Opción no válida~n')
+        )
     ).
+
+opcion_de_linea(Linea0, Opcion) :-
+    normalize_space(string(Linea), Linea0),
+    atom_string(Atom, Linea),
+    atom_number(Atom, Opcion).
+
+ejecutar_opcion(1) :-
+    demo.
+ejecutar_opcion(2) :-
+    format('Introduce una oración en francés: '),
+    read_line_to_string(user_input, Oracion),
+    (   Oracion == end_of_file
+    ->  format('Entrada cancelada~n')
+    ;   api:diagnosticar(Oracion, Resultado),
+        mostrar_resultado(Resultado)
+    ).
+ejecutar_opcion(_) :-
+    format('Opción no válida~n').
 
 % demo/0 - Ejemplo no interactivo.
 demo :-

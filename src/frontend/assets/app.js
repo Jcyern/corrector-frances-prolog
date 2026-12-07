@@ -22,4 +22,14 @@
       }
     });
   }
+
+  // Al volver atrás (bfcache) el botón puede quedar deshabilitado.
+  window.addEventListener("pageshow", function () {
+    var btn = document.querySelector('form button[type="submit"]');
+    if (btn) {
+      btn.classList.remove("is-loading");
+      btn.textContent = "Analizar";
+      btn.disabled = false;
+    }
+  });
 })();
