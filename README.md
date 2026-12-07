@@ -16,12 +16,13 @@ src/
     tokenizar.pl      # oración -> lista de tokens
     errores.pl        # base de conocimiento (error_info/5)
     detector.pl       # motor de detección (detectar/2)
-    corrector.pl      # corrección de la oración (corregir/3)
+    corrector.pl      # corrección de la oración (corregir_texto/2)
     ejercicios.pl     # generación de ejercicios (generar_ejercicio/2)
     api.pl            # orquestador puro (diagnosticar/2)
   frontend/           # Interfaces de usuario (I/O)
     cli.pl            # interfaz de línea de comandos (run/0, demo/0)
     web.pl            # servidor HTTP (servidor/0)
+    assets/           # CSS y JS de la interfaz web
   main.pl             # punto de entrada: main/0 (CLI), serve/0 (web)
 test/
   run_tests.pl        # pruebas unitarias (plunit)
@@ -75,8 +76,9 @@ swipl -s src/main.pl -g cli:demo -t halt
    curl -s -X POST --data-urlencode 'texto=je suis 25 ans' http://localhost:8080/analizar
    ```
 
-> Si el puerto 8080 está ocupado, cámbialo en `servidor/0` de
-> `src/frontend/web.pl` (`http_server(http_dispatch, [port(8080)])`).
+> El servidor escucha solo en localhost (`127.0.0.1:8080`). Si el puerto está
+> ocupado, cámbialo en `servidor/0` de `src/frontend/web.pl`
+> (`http_server(http_dispatch, [port('127.0.0.1':8080)])`).
 
 ### Ejecutar pruebas unitarias
 
@@ -90,7 +92,7 @@ Consultas rápidas desde la consola:
 ?- [src/main].
 ?- api:diagnosticar('je suis 25 ans', R).
 ?- detector:detectar('je suis 25 ans', E).
-?- corrector:corregir(edad, 'je suis 25 ans', C).
+?- corrector:corregir_texto('Je suis 25 ans.', C).   % C = "J'ai 25 ans."
 ```
 
 ## Licencia
