@@ -89,10 +89,10 @@ test(venir_subjuntivo) :-
     conj(venir, presente, subjuntivo, sg, 2, viennes).
 
 test(venir_indicativo) :-
-    conj(venir, presente, indicativo, sg, 2, vienes).
+    conj(venir, presente, indicativo, sg, 2, viens).
 
-test(lema_de_vienes) :-
-    lema_de(vienes, venir).
+test(lema_de_viens) :-
+    once(lema_de(viens, venir)).
 
 test(avoir_subjuntivo_1sg) :-
     conj(avoir, presente, subjuntivo, sg, 1, aie).
@@ -409,7 +409,7 @@ test(error_ejemplo_edad) :-
     errores:error_ejemplo(edad, 'je suis 25 ans', 'j\'ai 25 ans').
 
 test(error_ejemplo_subjuntivo) :-
-    errores:error_ejemplo(subjuntivo, 'il faut que tu vienes', 'il faut que tu viennes').
+    errores:error_ejemplo(subjuntivo, 'il faut que tu viens', 'il faut que tu viennes').
 
 test(error_descripcion_sin_prefijo) :-
     errores:error_descripcion(edad, Desc),
@@ -425,6 +425,18 @@ test(web_catalogo_muestra_ejemplos) :-
     phrase(web:catalogo_errores, Tokens),
     memberchk('il faut que tu viennes', Tokens),
     memberchk('je m\'appelle', Tokens).
+
+test(error_titulo_concordancia_sv) :-
+    errores:error_titulo(concordancia_sv, 'Error de concordancia sujeto-verbo').
+
+test(error_ejemplo_concordancia_sv) :-
+    errores:error_ejemplo(concordancia_sv,
+                          'ils parle français',
+                          'ils parlent français').
+
+test(web_catalogo_incluye_concordancia_sv) :-
+    phrase(web:catalogo_errores, Tokens),
+    memberchk('Error de concordancia sujeto-verbo', Tokens).
 
 :- end_tests(catalogo).
 
@@ -442,9 +454,7 @@ test(cli_opcion_vacia) :-
 :- end_tests(cli).
 
 % ------------------------------------------------------------------
-% Fase B — contratos del AST y detección de subjuntivo (aún en rojo).
-% Estos tests fijan la meta; los implementan los tracks de gramatica.pl
-% y motor/reglas/subjuntivo.pl.
+% Fase B — contratos del AST y detección de subjuntivo.
 % ------------------------------------------------------------------
 
 % Puente de test: falla limpio mientras gramatica.pl no exista, y llama
@@ -458,17 +468,19 @@ parsear_fase_b(Toks, AST) :-
 % --- Parser (Track 2) ---
 
 test(parsea_il_faut_que) :-
-    tokenizar:tokenizar_con_pos('il faut que tu vienes', Toks),
+    tokenizar:tokenizar_con_pos('il faut que tu viens', Toks),
     parsear_fase_b(Toks, AST),
     AST = oracion(_, _, sub(que, _, span(2, 5)), span(0, 5)).
 
-% El parser captura los rasgos del verbo subordinado.
+% El parser captura los rasgos del verbo subordinado. "viens" es ambiguo
+% (1sg y 2sg), así que no se fija número/persona: la regla de subjuntivo usa
+% los rasgos del sujeto.
 test(parsea_verbo_venir) :-
-    tokenizar:tokenizar_con_pos('il faut que tu vienes', Toks),
+    tokenizar:tokenizar_con_pos('il faut que tu viens', Toks),
     parsear_fase_b(Toks, AST),
     AST = oracion(_, _, sub(que, Sub, _), _),
     Sub = oracion(_,
-                  sv(verbo(_, venir, presente, indicativo, sg, 2, span(4, 5)),
+                  sv(verbo(_, venir, presente, indicativo, _, _, span(4, 5)),
                      _, _, _),
                   _, _).
 
@@ -483,7 +495,7 @@ test(parsear_vacio) :-
 % --- Detector ast (Track 3) ---
 
 test(detecta_subjuntivo) :-
-    detector:detectar('il faut que tu vienes',
+    detector:detectar('il faut que tu viens',
                       [hallazgo(subjuntivo, 4, 5, [viennes])]).
 
 test(detecta_subjuntivo_avoir) :-
@@ -501,16 +513,114 @@ test(no_detecta_parler_1sg) :-
 % --- Corrector y API end-to-end ---
 
 test(corrige_subjuntivo) :-
-    corrector:corregir_texto('il faut que tu vienes', C),
+    corrector:corregir_texto('il faut que tu viens', C),
     C == "il faut que tu viennes".
 
 test(corrige_subjuntivo_compuesto) :-
-    corrector:corregir_texto('je me appelle et il faut que tu vienes', C),
+    corrector:corregir_texto('je me appelle et il faut que tu viens', C),
     C == "je m'appelle et il faut que tu viennes".
 
 test(api_subjuntivo) :-
-    api:diagnosticar('il faut que tu vienes',
+    api:diagnosticar('il faut que tu viens',
         resultado([diagnostico(subjuntivo, span(4, 5, _, _), _, _, _, _)], C)),
     C == "il faut que tu viennes".
 
 :- end_tests(fase_b_subjuntivo).
+
+:- begin_tests(concordancia_sv).
+
+% --- Detección ---
+
+test(detecta_tu_est) :-
+    detector:detectar('tu est', [hallazgo(concordancia_sv, 1, 2, [es])]).
+
+test(detecta_ils_est) :-
+    detector:detectar('ils est', [hallazgo(concordancia_sv, 1, 2, [sont])]).
+
+test(detecta_nous_etes) :-
+    detector:detectar('nous êtes', [hallazgo(concordancia_sv, 1, 2, [sommes])]).
+
+test(detecta_vous_sommes) :-
+    detector:detectar('vous sommes', [hallazgo(concordancia_sv, 1, 2, [êtes])]).
+
+test(detecta_tu_parle) :-
+    detector:detectar('tu parle', [hallazgo(concordancia_sv, 1, 2, [parles])]).
+
+test(detecta_il_parlent) :-
+    detector:detectar('il parlent', [hallazgo(concordancia_sv, 1, 2, [parle])]).
+
+test(detecta_nous_parles) :-
+    detector:detectar('nous parles', [hallazgo(concordancia_sv, 1, 2, [parlons])]).
+
+% --- Falsos positivos ---
+
+% "parle" es válido para 1sg y 3sg: no debe marcarse con "il".
+test(sin_falso_positivo_ambiguo) :-
+    detector:detectar('il parle', []).
+
+test(sin_falso_positivo_formas_correctas) :-
+    detector:detectar('tu parles', []),
+    detector:detectar('ils parlent', []),
+    detector:detectar('nous parlons', []),
+    detector:detectar('vous parlez', []).
+
+% La concordancia no debe pisar la detección de edad.
+test(sin_concordancia_en_edad) :-
+    detector:detectar('je suis 25 ans', [hallazgo(edad, 0, 2, _)]),
+    detector:detectar('tu es 25 ans', [hallazgo(edad, 0, 2, _)]).
+
+% En "il faut que ..." la subordinada la resuelve subjuntivo, no concordancia.
+test(subjuntivo_tiene_prioridad) :-
+    detector:detectar('il faut que tu viens',
+                      [hallazgo(subjuntivo, 4, 5, [viennes])]).
+
+% --- Corrector y API ---
+
+test(corrige_tu_est) :-
+    corrector:corregir_texto('tu est', C),
+    C == "tu es".
+
+test(corrige_ils_parle) :-
+    corrector:corregir_texto('ils parle', C),
+    C == "ils parlent".
+
+test(api_concordancia_sv) :-
+    api:diagnosticar('ils parle',
+        resultado([diagnostico(concordancia_sv, span(1, 2, _, _), _, _, _, _)], C)),
+    C == "ils parlent".
+
+% --- Interacción elisión / concordancia (corrección en fases) ---
+
+% La elisión emite un hallazgo que solapa con la corrección del verbo; el
+% corrector debe aplicar primero la gramática y la elisión después.
+test(detecta_solape_je_est) :-
+    detector:detectar('je est', Hs),
+    memberchk(hallazgo(elision, _, _, _), Hs),
+    memberchk(hallazgo(concordancia_sv, _, _, _), Hs).
+
+test(corrige_je_est) :-
+    corrector:corregir_texto('je est', C),
+    C == "je suis".
+
+test(corrige_je_es) :-
+    corrector:corregir_texto('je es', C),
+    C == "je suis".
+
+test(corrige_je_a_edad) :-
+    corrector:corregir_texto('je a 25 ans', C),
+    C == "j'ai 25 ans".
+
+test(corrige_subjuntivo_je_ai) :-
+    corrector:corregir_texto('il faut que je ai', C),
+    C == "il faut que j'aie".
+
+% Errores encadenados: la segunda pasada aplica la edad tras la concordancia.
+test(corrige_encadenado_tu_est_edad) :-
+    corrector:corregir_texto('tu est 25 ans', C),
+    C == "tu as 25 ans".
+
+test(corrige_encadenado_je_est_edad) :-
+    corrector:corregir_texto('je est 25 ans', C),
+    C == "j'ai 25 ans".
+
+:- end_tests(concordancia_sv).

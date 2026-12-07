@@ -25,21 +25,30 @@ error_info(elision,
 % Error subjuntivo después de il faut que
 error_info(subjuntivo,
     'Error de subjuntivo: tras "il faut que" se debe usar el subjuntivo.',
-    'Ejemplo incorrecto: "Il faut que tu vienes". Correcto: "Il faut que tu viennes".',
-    'vienes -> viennes',
+    'Ejemplo incorrecto: "Il faut que tu viens". Correcto: "Il faut que tu viennes".',
+    'viens -> viennes',
     'Corrige: "Il faut que tu ___" viennes').
+
+% Error de concordancia sujeto-verbo: el verbo no coincide con el sujeto.
+error_info(concordancia_sv,
+    'Error de concordancia sujeto-verbo: el verbo debe concordar con el sujeto en número y persona.',
+    'Ejemplo: "ils parle" -> "ils parlent"; "tu est" -> "tu es".',
+    'verbo conjugado según el sujeto',
+    'Completa: Ils ___ français (parler)').
 
 % --- Metadatos para el catálogo de errores del frontend ---
 % Se mantienen aquí para que la web y la CLI no dupliquen información: al
 % añadir un error nuevo, basta con darle título y ejemplos en este módulo.
 
-error_titulo(edad,       'Error de edad').
-error_titulo(elision,    'Error de elisión').
-error_titulo(subjuntivo, 'Error de subjuntivo').
+error_titulo(edad,            'Error de edad').
+error_titulo(elision,         'Error de elisión').
+error_titulo(subjuntivo,      'Error de subjuntivo').
+error_titulo(concordancia_sv, 'Error de concordancia sujeto-verbo').
 
-error_ejemplo(edad,       'je suis 25 ans',       'j\'ai 25 ans').
-error_ejemplo(elision,    'je me appelle',        'je m\'appelle').
-error_ejemplo(subjuntivo, 'il faut que tu vienes', 'il faut que tu viennes').
+error_ejemplo(edad,            'je suis 25 ans',        'j\'ai 25 ans').
+error_ejemplo(elision,         'je me appelle',         'je m\'appelle').
+error_ejemplo(subjuntivo,      'il faut que tu viens',  'il faut que tu viennes').
+error_ejemplo(concordancia_sv, 'ils parle français',    'ils parlent français').
 
 % error_descripcion(+Tipo, -Descripcion)
 % Explicación sin el prefijo "Error de <tipo>: ", para usarla como cuerpo de

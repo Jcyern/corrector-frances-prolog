@@ -11,7 +11,7 @@
 %   Numero  = sg | pl
 %   Persona = 1..3
 %   Forma   = forma verbal LIMPIA (sin pronombre ni elisión):
-%             ai, aie, aille, vienes, viennes...
+%             ai, aie, aille, viens, viennes...
 % El parser se encarga de quitar el prefijo j'/qu' cuando el token viene
 % fusionado ("j'ai", "qu'il").
 %
@@ -75,7 +75,7 @@ conj(faire, presente, subjuntivo, pl, 3, fassent).
 
 % --- venir ---
 conj(venir, presente, indicativo, sg, 1, viens).
-conj(venir, presente, indicativo, sg, 2, vienes).
+conj(venir, presente, indicativo, sg, 2, viens).
 conj(venir, presente, indicativo, sg, 3, vient).
 conj(venir, presente, indicativo, pl, 1, venons).
 conj(venir, presente, indicativo, pl, 2, venez).

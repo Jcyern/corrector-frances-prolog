@@ -5,15 +5,57 @@
 
 :- use_module('../texto/tokenizar').
 :- use_module('../motor/detector').
+:- use_module('../motor/reglas/elision').
 
 % corregir_texto(+Texto, -Corregida)
-% Detecta todos los errores y aplica sus ediciones directamente sobre el
-% texto original, de modo que se conservan mayúsculas, puntuación y espacios
-% ajenos al error ("Je suis 25 ans." -> "J'ai 25 ans.").
+% Detecta todos los errores y aplica sus ediciones en dos fases:
+%   1. reglas gramaticales/léxicas (todo menos elisión), reanalizando hasta que
+%      no queden hallazgos o se agote el presupuesto de iteraciones;
+%   2. elisión sobre el texto ya corregido y re-tokenizado.
+%
+% La elisión fusiona dos tokens en uno ("je est" -> "j'est"), así que aplicarla
+% en la misma pasada tapa la corrección del verbo ("est" -> "suis") o de la edad
+% ("je a 25 ans" -> "j'a 25 ans"). Resolviéndola al final, esas correcciones se
+% aplican primero y la elisión se recalcula sobre el resultado. El reanálisis de
+% la fase 1 resuelve además errores encadenados ("tu est 25 ans" -> "tu as 25 ans").
+% Las mayúsculas, puntuación y espacios ajenos al error se conservan.
 corregir_texto(Texto, Corregida) :-
+    corregir_gramatica(Texto, 5, Intermedia),
+    aplicar_elision_final(Intermedia, Corregida).
+
+% corregir_gramatica(+Texto, +Iteraciones, -Corregida)
+% Aplica las reglas no-elisión y vuelve a analizar el resultado: una corrección
+% puede destapar otra ("tu est 25 ans": primero concordancia, luego edad). El
+% límite de iteraciones garantiza la terminación aunque una regla no converja.
+corregir_gramatica(Texto, N, Final) :-
     detector:detectar(Texto, Hallazgos),
+    separar_elision(Hallazgos, Otros),
     tokenizar:tokenizar_con_pos(Texto, Toks),
+    (   Otros == []
+    ->  Final = Texto
+    ;   N =< 0
+    ->  Final = Texto
+    ;   aplicar_ediciones_texto(Texto, Toks, Otros, Siguiente),
+        N1 is N - 1,
+        corregir_gramatica(Siguiente, N1, Final)
+    ).
+
+% aplicar_elision_final(+Texto, -Corregida)
+% Recalcula la elisión sobre el texto intermedio: los spans de la primera
+% pasada dejan de ser válidos en cuanto cambia la longitud de un token.
+aplicar_elision_final(Texto, Corregida) :-
+    tokenizar:tokenizar_con_pos(Texto, Toks),
+    elision:detectar_elision_tokens(Toks, Hallazgos),
     aplicar_ediciones_texto(Texto, Toks, Hallazgos, Corregida).
+
+% separar_elision(+Hallazgos, -Otros)
+% Conserva el orden de los hallazgos y descarta los de tipo elision.
+separar_elision([], []).
+separar_elision([hallazgo(elision, _, _, _)|Hs], Otros) :-
+    !,
+    separar_elision(Hs, Otros).
+separar_elision([H|Hs], [H|Otros]) :-
+    separar_elision(Hs, Otros).
 
 % aplicar_ediciones_texto(+Texto, +Toks, +Hallazgos, -Corregida)
 % Reconstruye la oración empalmando los caracteres originales con los

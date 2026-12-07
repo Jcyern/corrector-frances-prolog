@@ -21,8 +21,9 @@ src/
     motor/
       detector.pl     # motor de detección (detectar/2)
       reglas/
-        elision.pl    # regla de elisión (tokens)
-        subjuntivo.pl # regla de subjuntivo (AST)
+        elision.pl         # regla de elisión (tokens)
+        subjuntivo.pl      # regla de subjuntivo (AST)
+        concordancia_sv.pl # regla de concordancia sujeto-verbo (AST)
     correccion/
       corrector.pl    # corrección de la oración (corregir_texto/2)
     conocimiento/
@@ -82,6 +83,11 @@ errores detectables.
    |---|---|
    | `je suis 25 ans` | Detecta error `edad` y corrige a `j'ai 25 ans` |
    | `tu es 30 ans` | Detecta error `edad` y corrige a `tu as 30 ans` |
+   | `tu est` | Detecta `concordancia_sv` y corrige a `tu es` |
+   | `ils parle` | Detecta `concordancia_sv` y corrige a `ils parlent` |
+   | `je est` | Corrige a `je suis` (la elisión no tapa la concordancia) |
+   | `tu est 25 ans` | Corrige a `tu as 25 ans` (errores encadenados) |
+   | `il faut que tu viens` | Detecta `subjuntivo` y corrige a `il faut que tu viennes` |
    | `j'ai 25 ans` | "No se detectaron errores de francés" |
 
    El catálogo de errores que reconoce el motor está en:

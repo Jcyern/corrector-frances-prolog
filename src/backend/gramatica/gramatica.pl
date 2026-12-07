@@ -14,7 +14,7 @@
 %   - parsear/2 SIEMPRE acierta: si no hay parse, devuelve `ninguno`.
 %
 % La oración se busca a partir de cualquier sufijo de Toks y se prefiere un
-% parse que contenga subordinada. Así `je me appelle et il faut que tu vienes`
+% parse que contenga subordinada. Así `je me appelle et il faut que tu viens`
 % también expone la subordinada aunque empiece con otra cláusula. Los índices
 % de los tok/5 son absolutos, de modo que los spans siguen siendo válidos.
 parsear(Toks, AST) :-
