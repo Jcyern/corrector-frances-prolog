@@ -1,0 +1,85 @@
+:- module(gramatica, [parsear/2]).
+
+:- use_module('../conocimiento/lexico').
+:- use_module('../conocimiento/conjugaciones').
+
+% parsear(+Toks, -AST)
+%   Toks = [tok(Palabra, TokIni, TokFin, CharIni, CharFin)]
+%   AST  = oracion(SN, SV, Sub, span(I,F)) | ninguno
+%
+% Contrato:
+%   - Todo nodo lleva span(Ini,Fin) = índices [Ini,Fin) de la lista de Toks.
+%   - El parser es PERMISIVO: no unifica sujeto↔verbo, solo captura rasgos.
+%   - Una palabra desconocida produce rasgos `desc`, nunca un fallo de parseo.
+%   - parsear/2 SIEMPRE acierta: si no hay parse, devuelve `ninguno`.
+%
+% La oración se busca a partir de cualquier sufijo de Toks y se prefiere un
+% parse que contenga subordinada. Así `je me appelle et il faut que tu vienes`
+% también expone la subordinada aunque empiece con otra cláusula. Los índices
+% de los tok/5 son absolutos, de modo que los spans siguen siendo válidos.
+parsear(Toks, AST) :-
+    findall(A,
+        ( append(_, Sufijo, Toks),
+          catch(phrase(oracion(A), Sufijo, _), _, fail)
+        ),
+        Candidatos),
+    (   member(A, Candidatos), contiene_sub(A)
+    ->  AST = A
+    ;   Candidatos = [A|_]
+    ->  AST = A
+    ;   AST = ninguno
+    ).
+
+% contiene_sub(+AST): ¿hay una subordinada en algún punto del árbol?
+contiene_sub(sub(_, _, _)).
+contiene_sub(oracion(_, _, Sub, _)) :- contiene_sub(Sub).
+
+% --- Gramática (DCG) ---
+
+oracion(oracion(SN, SV, Sub, span(I, F))) -->
+    sn(SN),
+    sv(SV),
+    sub_opcional(Sub),
+    { span_de(SN, I, _),
+      (   Sub == ninguno
+      ->  span_de(SV, _, F)
+      ;   span_de(Sub, _, F)
+      )
+    }.
+
+sn(sn(Pron, Num, Per, span(I, I1))) -->
+    [tok(Pron, I, I1, _, _)],
+    { lexico:pronombre(Pron, Num, Per) }.
+
+sv(sv(Verbo, Num, Per, span(I, I1))) -->
+    [tok(Forma, I, I1, _, _)],
+    { Verbo = verbo(Forma, Lemma, Tiempo, Modo, Num, Per, span(I, I1)),
+      rasgos_verbo(Forma, Lemma, Tiempo, Modo, Num, Per)
+    }.
+
+sub_opcional(ninguno) --> [].
+sub_opcional(Sub)     --> sub(Sub).
+
+sub(sub(que, Oracion, span(I, F))) -->
+    [tok(que, I, _, _, _)],
+    oracion(Oracion),
+    { span_de(Oracion, _, F) }.
+
+% --- Rasgos del verbo ---
+% El orden importa: una forma ambigua entre modos (p. ej. "parle") se lee
+% como indicativo. El detector la comparará con el subjuntivo de la misma
+% persona y, si coinciden, no emitirá hallazgo.
+rasgos_verbo(Forma, Lemma, presente, indicativo, Num, Per) :-
+    conj(Lemma, presente, indicativo, Num, Per, Forma).
+rasgos_verbo(Forma, Lemma, presente, subjuntivo, Num, Per) :-
+    conj(Lemma, presente, subjuntivo, Num, Per, Forma).
+% Fallback permisivo: palabra fuera de la tabla de conjugaciones.
+rasgos_verbo(Forma, desc, desc, desc, desc, desc) :-
+    \+ conj(_, _, _, _, _, Forma).
+
+% --- Spans ---
+
+span_de(oracion(_, _, _, span(I, F)), I, F).
+span_de(sn(_, _, _, span(I, F)), I, F).
+span_de(sv(_, _, _, span(I, F)), I, F).
+span_de(sub(_, _, span(I, F)), I, F).

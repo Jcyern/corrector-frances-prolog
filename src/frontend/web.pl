@@ -11,9 +11,11 @@
 :- use_module(library(lists)).
 :- use_module(library(apply)).
 :- use_module('../backend/api.pl').
+:- use_module('../backend/conocimiento/errores.pl').
 
 :- http_handler(root(.), pagina_inicial, []).
 :- http_handler(root(analizar), pagina_resultado, [method(post)]).
+:- http_handler(root(errores), pagina_errores, []).
 
 % Sirve los estáticos (CSS/JS) desde src/frontend/assets.
 :- prolog_load_context(directory, WebDir),
@@ -30,7 +32,11 @@ servidor :-
 cabecera_sitio -->
     html(header(class('site-header'),
       [ h1(class('site-title'), 'Detector de errores del francés'),
-        p(class('site-subtitle'), 'Diagnóstico, corrección y práctica de errores típicos')
+        p(class('site-subtitle'), 'Diagnóstico, corrección y práctica de errores típicos'),
+        nav(class('site-nav'),
+          [ a([href('/'), class('site-nav__link')], 'Analizar'),
+            a([href('/errores'), class('site-nav__link')], 'Errores detectables')
+          ])
       ])).
 
 pie_sitio -->
@@ -64,6 +70,58 @@ pagina_inicial(_Request) :-
             ]),
           script([src('/assets/app.js')], '')
         ]).
+
+% --- Ruta: catálogo de errores detectables ---
+pagina_errores(_Request) :-
+    reply_html_page(
+        [ title('Errores detectables - Francés'),
+          meta([name('viewport'), content('width=device-width, initial-scale=1')]),
+          link([rel(stylesheet), href('/assets/style.css')])
+        ],
+        [ div(class('page'),
+            [ \cabecera_sitio,
+              main(class('content'),
+                [ section(class('card'),
+                    [ h2(class('catalog-title'), 'Errores que detecta el sistema'),
+                      p(class('catalog-intro'),
+                        'Actualmente el motor reconoce estos errores. El catálogo se genera a partir de la base de conocimiento, así que crece con ella.'),
+                      \catalogo_errores
+                    ]),
+                  p(class('catalog-note'),
+                    'El subjuntivo se comprueba tras "il faut que" y con las formas verbales del léxico actual.'),
+                  p(class('back-link'), a(href('/'), '← Volver al analizador'))
+                ]),
+              \pie_sitio
+            ]),
+          script([src('/assets/app.js')], '')
+        ]).
+
+% --- Catálogo de errores (DCG sobre html_write) ---
+catalogo_errores -->
+    { findall(Tipo, errores:error_info(Tipo, _, _, _, _), Tipos) },
+    catalogo_items(Tipos).
+
+catalogo_items([]) --> [].
+catalogo_items([Tipo|Resto]) -->
+    error_card(Tipo),
+    catalogo_items(Resto).
+
+error_card(Tipo) -->
+    { errores:error_descripcion(Tipo, Desc),
+      errores:error_titulo(Tipo, Titulo),
+      errores:error_ejemplo(Tipo, Mal, Bien),
+      errores:error_info(Tipo, _, Regla, _, _)
+    },
+    html(article(class('error-card'),
+      [ h3(class('error-card__title'), Titulo),
+        p(class('error-card__desc'), Desc),
+        p(class('error-card__example'),
+          [ span(class('example example--bad'), Mal),
+            span(class('example__arrow'), '→'),
+            span(class('example example--good'), Bien)
+          ]),
+        p(class('error-card__rule'), Regla)
+      ])).
 
 % --- Ruta: Procesar análisis y mostrar resultados ---
 pagina_resultado(Request) :-

@@ -4,10 +4,18 @@
 :- use_module('../src/backend/motor/detector.pl').
 :- use_module('../src/backend/correccion/corrector.pl').
 :- use_module('../src/backend/conocimiento/ejercicios.pl').
+:- use_module('../src/backend/conocimiento/conjugaciones.pl').
+:- use_module('../src/backend/conocimiento/errores.pl').
 :- use_module('../src/backend/api.pl').
 :- use_module('../src/backend/motor/reglas/elision.pl').
 :- use_module('../src/frontend/web.pl').
 :- use_module('../src/frontend/cli.pl').
+
+% Fase B: gramatica.pl todavía no existe. El catch solo silencia el
+% "archivo no encontrado"; en cuanto se cree el módulo, se carga solo.
+:- catch(use_module('../src/backend/gramatica/gramatica.pl'),
+         error(existence_error(source_sink, _), _),
+         true).
 
 :- begin_tests(tokenizar).
 
@@ -75,6 +83,39 @@ test(tokenizar_nbsp) :-
 
 :- end_tests(tokenizar).
 
+:- begin_tests(conjugaciones).
+
+test(venir_subjuntivo) :-
+    conj(venir, presente, subjuntivo, sg, 2, viennes).
+
+test(venir_indicativo) :-
+    conj(venir, presente, indicativo, sg, 2, vienes).
+
+test(lema_de_vienes) :-
+    lema_de(vienes, venir).
+
+test(avoir_subjuntivo_1sg) :-
+    conj(avoir, presente, subjuntivo, sg, 1, aie).
+
+test(etre_subjuntivo_3pl) :-
+    conj(etre, presente, subjuntivo, pl, 3, soient).
+
+test(parler_vous_subjuntivo) :-
+    conj(parler, presente, subjuntivo, pl, 2, parliez).
+
+test(falloir_faut) :-
+    conj(falloir, presente, indicativo, sg, 3, faut).
+
+% En los verbos -er, 1sg/2sg/3sg/3pl coinciden entre indicativo y subjuntivo.
+test(parler_formas_coinciden, [nondet]) :-
+    conj(parler, presente, indicativo, sg, 1, parle),
+    conj(parler, presente, subjuntivo, sg, 1, parle).
+
+test(no_forma_inventada, [fail]) :-
+    conj(venir, presente, subjuntivo, sg, 2, viens).
+
+:- end_tests(conjugaciones).
+
 :- begin_tests(detector).
 
 test(detecta_edad) :-
@@ -106,6 +147,49 @@ test(no_detecta_edad_decimal) :-
 
 test(detecta_edad_con_punto_final) :-
     detector:detectar('je suis 25 ans…', [hallazgo(edad, 0, 2, _)]).
+
+% La regla cubre todas las personas con pronombre sujeto.
+test(detecta_edad_todas_las_personas) :-
+    forall(
+        member(Oracion, [ 'je suis 25 ans',
+                          'tu es 25 ans',
+                          'il est 25 ans',
+                          'elle est 25 ans',
+                          'on est 25 ans',
+                          'nous sommes 25 ans',
+                          'vous êtes 25 ans',
+                          'ils sont 25 ans',
+                          'elles sont 25 ans' ]),
+        detector:detectar(Oracion, [hallazgo(edad, 0, 2, _)])).
+
+test(reemplazo_edad_por_persona) :-
+    findall(Rep,
+        ( member(Oracion, [ 'tu es 25 ans',
+                            'il est 25 ans',
+                            'nous sommes 25 ans',
+                            'vous êtes 25 ans',
+                            'ils sont 25 ans' ]),
+          detector:detectar(Oracion, [hallazgo(edad, _, _, Rep)])
+        ),
+        Reemplazos),
+    Reemplazos == [ [tu,as],
+                    [il,a],
+                    [nous,avons],
+                    [vous,avez],
+                    [ils,ont] ].
+
+test(reemplazo_edad_je_elide) :-
+    detector:detectar('je suis 25 ans', [hallazgo(edad, 0, 2, ['j\'ai'])]).
+
+% Con el verbo correcto (avoir) no hay error de edad.
+test(no_detecta_edad_con_avoir) :-
+    detector:detectar('tu as 25 ans', []),
+    detector:detectar('il a 25 ans', []),
+    detector:detectar('nous avons 25 ans', []).
+
+% Sin pronombre del léxico no se arriesga una corrección.
+test(no_detecta_edad_con_sujeto_no_pronombre) :-
+    detector:detectar('Jean est 25 ans', []).
 
 :- end_tests(detector).
 
@@ -209,6 +293,26 @@ test(corrige_jusque_il) :-
     corrector:corregir_texto('jusque il vient', Corregida),
     Corregida == "jusqu'il vient".
 
+test(corrige_edad_tu) :-
+    corrector:corregir_texto('tu es 25 ans', Corregida),
+    Corregida == "tu as 25 ans".
+
+test(corrige_edad_tercera_persona) :-
+    corrector:corregir_texto('il est 25 ans', Corregida),
+    Corregida == "il a 25 ans".
+
+test(corrige_edad_plural) :-
+    corrector:corregir_texto('nous sommes 25 ans', Corregida),
+    Corregida == "nous avons 25 ans".
+
+test(corrige_edad_vous_mayuscula) :-
+    corrector:corregir_texto('Vous êtes 30 ans.', Corregida),
+    Corregida == "Vous avez 30 ans.".
+
+test(corrige_edad_varias_personas) :-
+    corrector:corregir_texto('je suis 25 ans et tu es 30 ans', Corregida),
+    Corregida == "j'ai 25 ans et tu as 30 ans".
+
 % Conserva mayúsculas y puntuación ajenas al error.
 test(conserva_mayuscula_y_punto) :-
     corrector:corregir_texto('Je suis 25 ans.', Corregida),
@@ -262,6 +366,11 @@ test(api_compone_ediciones) :-
     length(Diagnosticos, 2),
     Corregida == "je m'appelle et j'ai 25 ans".
 
+test(api_edad_tercera_persona) :-
+    api:diagnosticar('il est 25 ans',
+        resultado([diagnostico(edad, span(0, 2, _, _), _, _, _, _)], Corregida)),
+    Corregida == "il a 25 ans".
+
 test(api_ordena_por_posicion) :-
     api:diagnosticar('je me appelle et je suis 25 ans', resultado(Diagnosticos, _)),
     Diagnosticos = [ diagnostico(elision, span(1, 3, _, _), _, _, _, _),
@@ -291,6 +400,34 @@ test(web_no_duplica_titulo) :-
 
 :- end_tests(web).
 
+:- begin_tests(catalogo).
+
+test(error_titulo_edad) :-
+    errores:error_titulo(edad, 'Error de edad').
+
+test(error_ejemplo_edad) :-
+    errores:error_ejemplo(edad, 'je suis 25 ans', 'j\'ai 25 ans').
+
+test(error_ejemplo_subjuntivo) :-
+    errores:error_ejemplo(subjuntivo, 'il faut que tu vienes', 'il faut que tu viennes').
+
+test(error_descripcion_sin_prefijo) :-
+    errores:error_descripcion(edad, Desc),
+    \+ sub_atom(Desc, 0, _, _, 'Error de').
+
+test(web_catalogo_incluye_tipos) :-
+    phrase(web:catalogo_errores, Tokens),
+    memberchk('Error de edad', Tokens),
+    memberchk('Error de elisión', Tokens),
+    memberchk('Error de subjuntivo', Tokens).
+
+test(web_catalogo_muestra_ejemplos) :-
+    phrase(web:catalogo_errores, Tokens),
+    memberchk('il faut que tu viennes', Tokens),
+    memberchk('je m\'appelle', Tokens).
+
+:- end_tests(catalogo).
+
 :- begin_tests(cli).
 
 test(cli_opcion_numerica) :-
@@ -303,3 +440,77 @@ test(cli_opcion_vacia) :-
     \+ cli:opcion_de_linea("   ", _).
 
 :- end_tests(cli).
+
+% ------------------------------------------------------------------
+% Fase B — contratos del AST y detección de subjuntivo (aún en rojo).
+% Estos tests fijan la meta; los implementan los tracks de gramatica.pl
+% y motor/reglas/subjuntivo.pl.
+% ------------------------------------------------------------------
+
+% Puente de test: falla limpio mientras gramatica.pl no exista, y llama
+% al módulo real en cuanto se cree.
+parsear_fase_b(Toks, AST) :-
+    current_predicate(gramatica:parsear/2),
+    gramatica:parsear(Toks, AST).
+
+:- begin_tests(fase_b_subjuntivo).
+
+% --- Parser (Track 2) ---
+
+test(parsea_il_faut_que) :-
+    tokenizar:tokenizar_con_pos('il faut que tu vienes', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(_, _, sub(que, _, span(2, 5)), span(0, 5)).
+
+% El parser captura los rasgos del verbo subordinado.
+test(parsea_verbo_venir) :-
+    tokenizar:tokenizar_con_pos('il faut que tu vienes', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(_, _, sub(que, Sub, _), _),
+    Sub = oracion(_,
+                  sv(verbo(_, venir, presente, indicativo, sg, 2, span(4, 5)),
+                     _, _, _),
+                  _, _).
+
+% Permisivo: nunca falla, ni con palabras desconocidas ni con entrada vacía.
+test(parsear_no_falla_con_desconocida) :-
+    tokenizar:tokenizar_con_pos('bonjour', Toks),
+    parsear_fase_b(Toks, _).
+
+test(parsear_vacio) :-
+    parsear_fase_b([], _).
+
+% --- Detector ast (Track 3) ---
+
+test(detecta_subjuntivo) :-
+    detector:detectar('il faut que tu vienes',
+                      [hallazgo(subjuntivo, 4, 5, [viennes])]).
+
+test(detecta_subjuntivo_avoir) :-
+    detector:detectar('il faut que tu as',
+                      [hallazgo(subjuntivo, 4, 5, [aies])]).
+
+% Un verbo ya en subjuntivo no se marca.
+test(no_detecta_subjuntivo_correcto) :-
+    detector:detectar('il faut que tu viennes', []).
+
+% En los -er, 1sg indicativo y subjuntivo coinciden: no hay error.
+test(no_detecta_parler_1sg) :-
+    detector:detectar('il faut que je parle', []).
+
+% --- Corrector y API end-to-end ---
+
+test(corrige_subjuntivo) :-
+    corrector:corregir_texto('il faut que tu vienes', C),
+    C == "il faut que tu viennes".
+
+test(corrige_subjuntivo_compuesto) :-
+    corrector:corregir_texto('je me appelle et il faut que tu vienes', C),
+    C == "je m'appelle et il faut que tu viennes".
+
+test(api_subjuntivo) :-
+    api:diagnosticar('il faut que tu vienes',
+        resultado([diagnostico(subjuntivo, span(4, 5, _, _), _, _, _, _)], C)),
+    C == "il faut que tu viennes".
+
+:- end_tests(fase_b_subjuntivo).

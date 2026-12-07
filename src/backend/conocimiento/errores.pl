@@ -1,13 +1,18 @@
-:- module(errores, [error_info/5]).
+:- module(errores,
+          [ error_info/5,
+            error_titulo/2,
+            error_ejemplo/3,
+            error_descripcion/2
+          ]).
 
 % error_info(Tipo, Descripcion, ReglaViolada, Correccion, PlantillaEjercicio)
 % La plantilla del ejercicio es texto final: no contiene placeholders.
 
-% Error de edad: "je suis X ans" en lugar de "j'ai X ans"
+% Error de edad: "X être N ans" en lugar de "X avoir N ans", en cualquier persona.
 error_info(edad,
-    'Error de edad: en francés la expresión de edad usa "avoir" (tener), no "être" (ser).',
-    'La oración "je suis 25 ans" significa literalmente "yo soy 25 años". La forma correcta es "j\'ai 25 ans" (yo tengo 25 años).',
-    'je suis E ans -> j\'ai E ans',
+    'Error de edad: en francés la edad se expresa con "avoir" (tener) en todas las personas, no con "être" (ser).',
+    'Decir "je suis 25 ans" equivale literalmente a "yo soy 25 años". Lo correcto es "j\'ai 25 ans" (yo tengo 25 años). Con las demás personas: tu as, il/elle/on a, nous avons, vous avez, ils/elles ont.',
+    'être + edad -> avoir + edad',
     'Completa: J\'___ ans').
 
 % Error de elisión: "je me appelle" en lugar de "je m'appelle"
@@ -23,3 +28,25 @@ error_info(subjuntivo,
     'Ejemplo incorrecto: "Il faut que tu vienes". Correcto: "Il faut que tu viennes".',
     'vienes -> viennes',
     'Corrige: "Il faut que tu ___" viennes').
+
+% --- Metadatos para el catálogo de errores del frontend ---
+% Se mantienen aquí para que la web y la CLI no dupliquen información: al
+% añadir un error nuevo, basta con darle título y ejemplos en este módulo.
+
+error_titulo(edad,       'Error de edad').
+error_titulo(elision,    'Error de elisión').
+error_titulo(subjuntivo, 'Error de subjuntivo').
+
+error_ejemplo(edad,       'je suis 25 ans',       'j\'ai 25 ans').
+error_ejemplo(elision,    'je me appelle',        'je m\'appelle').
+error_ejemplo(subjuntivo, 'il faut que tu vienes', 'il faut que tu viennes').
+
+% error_descripcion(+Tipo, -Descripcion)
+% Explicación sin el prefijo "Error de <tipo>: ", para usarla como cuerpo de
+% una tarjeta del catálogo donde el título ya indica el tipo.
+error_descripcion(Tipo, Descripcion) :-
+    error_info(Tipo, Larga, _, _, _),
+    (   atomic_list_concat([_Prefijo, Resto], ': ', Larga)
+    ->  Descripcion = Resto
+    ;   Descripcion = Larga
+    ).

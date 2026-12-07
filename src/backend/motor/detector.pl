@@ -1,14 +1,19 @@
 :- module(detector, [detectar/2]).
 
 :- use_module('../texto/tokenizar').
+:- use_module('../gramatica/gramatica').
+:- use_module('../conocimiento/lexico').
+:- use_module('../conocimiento/conjugaciones').
 :- use_module(reglas/elision).
+:- use_module(reglas/subjuntivo).
 
 % --- Registro de reglas (base de conocimiento del motor) ---
 % regla(+Tipo, +Nivel, +Detector)
 %   Nivel ∈ tokens | ast | ambos
 %   Detector = Modulo:Nombre  (se invoca con call/3 según el nivel)
-regla(edad,    tokens, detector:detector_edad).
-regla(elision, tokens, elision:detectar_elision_tokens).
+regla(edad,       tokens, detector:detector_edad).
+regla(elision,    tokens, elision:detectar_elision_tokens).
+regla(subjuntivo, ast,    subjuntivo:detectar_subjuntivo).
 
 % detectar(+Texto, -Hallazgos)
 % Hallazgos = [hallazgo(Tipo, TokIni, TokFin, Reemplazo)]
@@ -48,21 +53,39 @@ invocar(tokens, Detector, Toks, _,   Hs) :- call(Detector, Toks, Hs).
 invocar(ast,    Detector, _,    AST, Hs) :- call(Detector, AST, Hs).
 invocar(ambos,  Detector, Toks, AST, Hs) :- call(Detector, Toks, AST, Hs).
 
-% --- Detector de edad: "je suis X ans" ---
-% Exige la palabra "ans" y una edad entera: "je suis 25 pommes" o
-% "je suis 3.5 ans" no son el error buscado.
-% Sustituye los tokens [je, suis] por ["j'ai"]; conserva el resto.
-patron_edad(Toks, TokIni, TokFin, Edad) :-
-    append(_, [tok(je, IJ, _, _, _),
-               tok(suis, IS, _, _, _),
+% --- Detector de edad: "X être N ans" -> "X avoir N ans" ---
+% Cubre todas las personas con pronombre sujeto: je suis, tu es,
+% il/elle/on est, nous sommes, vous êtes, ils/elles sont.
+% Exige la palabra "ans" y una edad entera: "tu es 25 pommes" o
+% "il est 3.5 ans" no son el error buscado.
+
+% ser_pronombre(+Pronombre, +FormaDeEtre)
+% El verbo es la forma de être correspondiente a esa persona.
+ser_pronombre(Pron, FormaSer) :-
+    lexico:pronombre(Pron, Num, Per),
+    conjugaciones:conj(etre, presente, indicativo, Num, Per, FormaSer).
+
+% reemplazo_edad(+Pronombre, -Reemplazo)
+% "je" exige elisión ("j'ai"); el resto conserva el pronombre y conjuga avoir.
+reemplazo_edad(je, ['j\'ai']).
+reemplazo_edad(Pron, [Pron, FormaAvoir]) :-
+    dif(Pron, je),
+    lexico:pronombre(Pron, Num, Per),
+    conjugaciones:conj(avoir, presente, indicativo, Num, Per, FormaAvoir).
+
+patron_edad(Toks, TokIni, TokFin, Reemplazo) :-
+    append(_, [tok(Pron, IP, _, _, _),
+               tok(Verbo, IV, _, _, _),
                tok(E, _, _, _, _),
                tok(ans, _, _, _, _)|_], Toks),
+    ser_pronombre(Pron, Verbo),
     atom_number(E, Edad),
     integer(Edad),
-    TokIni = IJ,
-    TokFin is IS + 1.
+    TokIni = IP,
+    TokFin is IV + 1,
+    reemplazo_edad(Pron, Reemplazo).
 
 detector_edad(Toks, Hallazgos) :-
-    findall(hallazgo(edad, TokIni, TokFin, ['j\'ai']),
-        patron_edad(Toks, TokIni, TokFin, _),
+    findall(hallazgo(edad, TokIni, TokFin, Reemplazo),
+        patron_edad(Toks, TokIni, TokFin, Reemplazo),
         Hallazgos).

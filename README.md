@@ -16,15 +16,20 @@ src/
     api.pl            # orquestador puro (diagnosticar/2)
     texto/
       tokenizar.pl    # oración -> lista de tokens
+    gramatica/
+      gramatica.pl    # parser DCG permisivo (parsear/2) -> AST con spans
     motor/
       detector.pl     # motor de detección (detectar/2)
       reglas/
-        elision.pl    # regla de elisión
+        elision.pl    # regla de elisión (tokens)
+        subjuntivo.pl # regla de subjuntivo (AST)
     correccion/
       corrector.pl    # corrección de la oración (corregir_texto/2)
     conocimiento/
       errores.pl      # base de conocimiento (error_info/5)
       ejercicios.pl   # generación de ejercicios (generar_ejercicio/2)
+      lexico.pl       # pronombres sujeto (pronombre/3)
+      conjugaciones.pl # presente indicativo/subjuntivo (conj/6)
   frontend/           # Interfaces de usuario (I/O)
     cli.pl            # interfaz de línea de comandos (run/0, demo/0)
     web.pl            # servidor HTTP (servidor/0)
@@ -51,6 +56,9 @@ Demo no interactiva:
 swipl -s src/main.pl -g cli:demo -t halt
 ```
 
+En el menú interactivo (`-g main`), la opción `3` muestra el catálogo de
+errores detectables.
+
 ### Interfaz web (visual)
 
 1. Desde la **raíz del proyecto**, levanta el servidor:
@@ -73,7 +81,17 @@ swipl -s src/main.pl -g cli:demo -t halt
    | Oración | Resultado esperado |
    |---|---|
    | `je suis 25 ans` | Detecta error `edad` y corrige a `j'ai 25 ans` |
+   | `tu es 30 ans` | Detecta error `edad` y corrige a `tu as 30 ans` |
    | `j'ai 25 ans` | "No se detectaron errores de francés" |
+
+   El catálogo de errores que reconoce el motor está en:
+
+   ```
+   http://localhost:8080/errores
+   ```
+
+   Se genera desde `errores.pl`, así que se actualiza solo al añadir errores
+   nuevos a la base de conocimiento.
 
 4. Alternativa sin navegador (en otra terminal):
 
