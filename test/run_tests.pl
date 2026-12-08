@@ -809,3 +809,52 @@ test(parsea_jai_avoir_sin_concordancia) :-
                         _, _, _), _, _).
 
 :- end_tests(passe_compose_parser).
+
+:- begin_tests(passe_compose_regla).
+
+test(corrige_auxiliar_avoir) :-
+    corrector:corregir_texto('il a allé', C),
+    C == "il est allé".
+
+test(corrige_auxiliar_y_participio) :-
+    corrector:corregir_texto('elle a allé', C),
+    C == "elle est allée".
+
+test(corrige_plural) :-
+    corrector:corregir_texto('ils ont allé', C),
+    C == "ils sont allés".
+
+test(corrige_jai_fusionado) :-
+    corrector:corregir_texto('j\'ai allé', C),
+    C == "je suis allé".
+
+test(acepta_je_femenino) :-
+    corrector:corregir_texto('je suis allée', C),
+    C == "je suis allée".
+
+test(acepta_elle_concordada) :-
+    corrector:corregir_texto('elle est allée', C),
+    C == "elle est allée".
+
+test(acepta_auxiliar_correcto) :-
+    corrector:corregir_texto('il est allé', C),
+    C == "il est allé".
+
+test(no_marca_verbo_avoir) :-
+    corrector:corregir_texto('j\'ai mangé', C),
+    C == "j'ai mangé".
+
+test(subjuntivo_sigue_funcionando) :-
+    corrector:corregir_texto('il faut que tu viens', C),
+    C == "il faut que tu viennes".
+
+test(dos_hallazgos_disjuntos) :-
+    detector:detectar('elle a allé', Hs),
+    Hs = [hallazgo(passe_compose, 1, 2, [est]),
+          hallazgo(passe_compose, 2, 3, [allée])].
+
+test(catalogo_incluye_passe_compose) :-
+    errores:error_titulo(passe_compose, 'Error de passé composé'),
+    errores:error_ejemplo(passe_compose, 'j\'ai allé', 'je suis allé').
+
+:- end_tests(passe_compose_regla).
