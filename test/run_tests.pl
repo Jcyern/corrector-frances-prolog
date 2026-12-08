@@ -5,6 +5,7 @@
 :- use_module('../src/backend/correccion/corrector.pl').
 :- use_module('../src/backend/conocimiento/ejercicios.pl').
 :- use_module('../src/backend/conocimiento/conjugaciones.pl').
+:- use_module('../src/backend/conocimiento/lexico.pl').
 :- use_module('../src/backend/conocimiento/errores.pl').
 :- use_module('../src/backend/api.pl').
 :- use_module('../src/backend/motor/reglas/elision.pl').
@@ -16,6 +17,7 @@
 :- catch(use_module('../src/backend/gramatica/gramatica.pl'),
          error(existence_error(source_sink, _), _),
          true).
+:- use_module('../src/backend/gramatica/ast_gram.pl').
 
 :- begin_tests(tokenizar).
 
@@ -624,3 +626,383 @@ test(corrige_encadenado_je_est_edad) :-
     C == "j'ai 25 ans".
 
 :- end_tests(concordancia_sv).
+
+:- begin_tests(ast_gram).
+
+% AST de referencia para "il faut que tu viens".
+ast_ejemplo(
+    oracion(
+        sn(il, sg, 3, span(0, 1)),
+        sv(verbo(faut, falloir, presente, indicativo, sg, 3, span(1, 2)),
+           sg, 3, span(1, 2)),
+        sub(que,
+            oracion(
+                sn(tu, sg, 2, span(3, 4)),
+                sv(verbo(viens, venir, presente, indicativo, sg, 1, span(4, 5)),
+                   sg, 1, span(4, 5)),
+                ninguno,
+                span(3, 5)),
+            span(2, 5)),
+        span(0, 5))).
+
+test(ast_span_oracion) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_span(AST, span(0, 5)).
+
+test(ast_span_verbo_subordinado, [nondet]) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_nodos(AST, verbo(_, venir, _, _, _, _, Span)),
+    Span == span(4, 5).
+
+test(ast_hijos_oracion_sin_sub, [nondet]) :-
+    ast_gram:ast_hijos(
+        oracion(sn(je, sg, 1, span(0, 1)),
+                sv(verbo(parle, parler, presente, indicativo, sg, 1, span(1, 2)),
+                   sg, 1, span(1, 2)),
+                ninguno,
+                span(0, 2)),
+        [SN, SV]),
+    SN = sn(je, _, _, _),
+    SV = sv(verbo(parle, _, _, _, _, _, _), _, _, _).
+
+test(ast_hijos_oracion_con_sub) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_hijos(AST, Hijos),
+    length(Hijos, 3),
+    member(sub(que, _, _), Hijos).
+
+test(ast_hijos_hoja) :-
+    ast_gram:ast_hijos(verbo(faut, falloir, presente, indicativo, sg, 3,
+                             span(1, 2)),
+                       []).
+
+test(ast_hijos_ninguno) :-
+    ast_gram:ast_hijos(ninguno, []).
+
+test(ast_nodos_incluye_raiz, [nondet]) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_nodos(AST, AST).
+
+test(ast_nodos_encuentra_sub, [nondet]) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_nodos(AST, sub(que, _, _)).
+
+test(ast_nodos_encuentra_dos_oraciones) :-
+    ast_ejemplo(AST),
+    findall(S, ast_gram:ast_nodos(AST, oracion(_, _, _, S)), Spans),
+    Spans == [span(0, 5), span(3, 5)].
+
+% Un funtor que no está en la tabla falla, igual que el antiguo span_de/3.
+test(ast_span_desconocido_falla, [fail]) :-
+    ast_gram:ast_span(nodo_raro(a, b), _).
+
+% --- Verbo compuesto (auxiliar + participio) ---
+
+ast_compuesto(
+    oracion(
+        sn(il, sg, 3, span(0, 1)),
+        sv(verbo_compuesto(
+               aux(a, avoir, sg, 3, span(1, 2)),
+               part(allé, aller, m, sg, span(2, 3)),
+               span(1, 3)),
+           sg, 3, span(1, 3)),
+        ninguno,
+        span(0, 3))).
+
+test(ast_span_verbo_compuesto, [nondet]) :-
+    ast_compuesto(AST),
+    ast_gram:ast_nodos(AST, VC),
+    VC = verbo_compuesto(_, _, span(1, 3)).
+
+test(ast_span_aux_y_part, [nondet]) :-
+    ast_compuesto(AST),
+    ast_gram:ast_nodos(AST, aux(a, avoir, sg, 3, span(1, 2))),
+    ast_gram:ast_nodos(AST, part(allé, aller, m, sg, span(2, 3))).
+
+test(ast_hijos_sv_compuesto, [nondet]) :-
+    ast_compuesto(AST),
+    AST = oracion(_, SV, _, _),
+    ast_gram:ast_hijos(SV, [Aux, Part]),
+    Aux = aux(a, avoir, _, _, _),
+    Part = part(allé, aller, _, _, _).
+
+test(ast_hijos_aux_hoja) :-
+    ast_gram:ast_hijos(aux(a, avoir, sg, 3, span(1, 2)), []).
+
+test(ast_hijos_part_hoja) :-
+    ast_gram:ast_hijos(part(allé, aller, m, sg, span(2, 3)), []).
+
+:- end_tests(ast_gram).
+
+:- begin_tests(passe_compose_datos).
+
+test(auxiliar_aller_etre) :-
+    conjugaciones:auxiliar(aller, etre).
+
+test(auxiliar_parler_avoir) :-
+    conjugaciones:auxiliar(parler, avoir).
+
+test(participio_aller_femenino_plural) :-
+    conjugaciones:participio(aller, allées, f, pl).
+
+test(participio_naitre_femenino) :-
+    conjugaciones:participio(naître, née, f, sg).
+
+test(forma_auxiliar_suis) :-
+    conjugaciones:forma_auxiliar(suis, etre, sg, 1).
+
+test(forma_auxiliar_ont, [nondet]) :-
+    conjugaciones:forma_auxiliar(ont, avoir, pl, 3).
+
+test(genero_elle) :-
+    lexico:genero_pronombre(elle, f).
+
+test(genero_je_desconocido) :-
+    lexico:genero_pronombre(je, desconocido).
+
+:- end_tests(passe_compose_datos).
+
+:- begin_tests(passe_compose_parser).
+
+test(parsea_auxiliar_avoir) :-
+    tokenizar:tokenizar_con_pos('il a allé', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(sn(il, sg, 3, _),
+                  sv(verbo_compuesto(aux(a, avoir, sg, 3, span(1, 2)),
+                                     part(allé, aller, m, sg, span(2, 3)),
+                                     span(1, 3)),
+                     sg, 3, span(1, 3)),
+                  ninguno,
+                  span(0, 3)).
+
+test(parsea_auxiliar_etre) :-
+    tokenizar:tokenizar_con_pos('il est allé', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(_, sv(verbo_compuesto(aux(est, etre, sg, 3, _),
+                                        part(allé, aller, _, _, _), _),
+                        _, _, _), _, _).
+
+test(parsea_femenino_plural) :-
+    tokenizar:tokenizar_con_pos('elles sont allées', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(sn(elles, pl, 3, _),
+                  sv(verbo_compuesto(aux(sont, etre, pl, 3, _),
+                                     part(allées, aller, f, pl, _), _),
+                     pl, 3, _), _, _).
+
+test(parsea_jai_fusionado) :-
+    tokenizar:tokenizar_con_pos('j\'ai allé', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(sn(je, sg, 1, span(0, 1)),
+                  sv(verbo_compuesto(aux(ai, avoir, sg, 1, span(0, 1)),
+                                     part(allé, aller, m, sg, span(1, 2)),
+                                     span(0, 2)),
+                     sg, 1, span(0, 2)),
+                  ninguno,
+                  span(0, 2)).
+
+test(parsea_jai_avoir_sin_concordancia) :-
+    tokenizar:tokenizar_con_pos('j\'ai mangé', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(_, sv(verbo_compuesto(aux(ai, avoir, sg, 1, _),
+                                        part(mangé, manger, _, _, _), _),
+                        _, _, _), _, _).
+
+:- end_tests(passe_compose_parser).
+
+:- begin_tests(passe_compose_regla).
+
+test(corrige_auxiliar_avoir) :-
+    corrector:corregir_texto('il a allé', C),
+    C == "il est allé".
+
+test(corrige_auxiliar_y_participio) :-
+    corrector:corregir_texto('elle a allé', C),
+    C == "elle est allée".
+
+test(corrige_plural) :-
+    corrector:corregir_texto('ils ont allé', C),
+    C == "ils sont allés".
+
+test(corrige_jai_fusionado) :-
+    corrector:corregir_texto('j\'ai allé', C),
+    C == "je suis allé".
+
+test(acepta_je_femenino) :-
+    corrector:corregir_texto('je suis allée', C),
+    C == "je suis allée".
+
+test(acepta_elle_concordada) :-
+    corrector:corregir_texto('elle est allée', C),
+    C == "elle est allée".
+
+test(acepta_auxiliar_correcto) :-
+    corrector:corregir_texto('il est allé', C),
+    C == "il est allé".
+
+test(no_marca_verbo_avoir) :-
+    corrector:corregir_texto('j\'ai mangé', C),
+    C == "j'ai mangé".
+
+test(subjuntivo_sigue_funcionando) :-
+    corrector:corregir_texto('il faut que tu viens', C),
+    C == "il faut que tu viennes".
+
+test(dos_hallazgos_disjuntos) :-
+    detector:detectar('elle a allé', Hs),
+    Hs = [hallazgo(passe_compose, 1, 2, [est]),
+          hallazgo(passe_compose, 2, 3, [allée])].
+
+test(catalogo_incluye_passe_compose) :-
+    errores:error_titulo(passe_compose, 'Error de passé composé'),
+    errores:error_ejemplo(passe_compose, 'j\'ai allé', 'je suis allé').
+
+% Con avoir también se corrige la persona del auxiliar, siempre que el token ya
+% sea una forma de avoir.
+test(corrige_auxiliar_avoir_persona) :-
+    corrector:corregir_texto('tu a mangé', C),
+    C == "tu as mangé".
+
+test(corrige_auxiliar_avoir_tercera) :-
+    corrector:corregir_texto('il ai mangé', C),
+    C == "il a mangé".
+
+test(acepta_avoir_correcto) :-
+    corrector:corregir_texto('ils ont mangé', C),
+    C == "ils ont mangé".
+
+% "je suis mangé" puede ser pasiva: no se marca.
+test(no_marca_posible_pasiva) :-
+    corrector:corregir_texto('je suis mangé', C),
+    C == "je suis mangé".
+
+:- end_tests(passe_compose_regla).
+
+:- begin_tests(passe_compose_borde).
+
+% "vous" puede ser singular de cortesía o plural: las cuatro formas del
+% participio son válidas y no deben corregirse.
+test(vous_singular_masculino) :-
+    corrector:corregir_texto('vous êtes allé', C),
+    C == "vous êtes allé".
+
+test(vous_singular_femenino) :-
+    corrector:corregir_texto('vous êtes allée', C),
+    C == "vous êtes allée".
+
+test(vous_plural_masculino) :-
+    corrector:corregir_texto('vous êtes allés', C),
+    C == "vous êtes allés".
+
+test(vous_plural_femenino) :-
+    corrector:corregir_texto('vous êtes allées', C),
+    C == "vous êtes allées".
+
+test(vous_corrige_auxiliar) :-
+    corrector:corregir_texto('vous a allé', C),
+    C == "vous êtes allé".
+
+% "on" puede significar "nosotros": también se aceptan las cuatro formas.
+test(on_singular_masculino) :-
+    corrector:corregir_texto('on est allé', C),
+    C == "on est allé".
+
+test(on_plural_masculino) :-
+    corrector:corregir_texto('on est allés', C),
+    C == "on est allés".
+
+test(on_singular_femenino) :-
+    corrector:corregir_texto('on est allée', C),
+    C == "on est allée".
+
+test(on_plural_femenino) :-
+    corrector:corregir_texto('on est allées', C),
+    C == "on est allées".
+
+% Persona del auxiliar con être.
+test(auxiliar_etre_persona_incorrecta) :-
+    corrector:corregir_texto('il es allé', C),
+    C == "il est allé".
+
+test(auxiliar_etre_plural_incorrecto) :-
+    corrector:corregir_texto('ils est allé', C),
+    C == "ils sont allés".
+
+% Dirección avoir -> être con participio ya concordado.
+test(direccion_avoir_etre_plural) :-
+    corrector:corregir_texto('nous avons allé', C),
+    C == "nous sommes allés".
+
+% Concordancia del participio.
+test(participio_genero_incorrecto) :-
+    corrector:corregir_texto('il est allée', C),
+    C == "il est allé".
+
+test(participio_numero_incorrecto) :-
+    corrector:corregir_texto('j\'ai allés', C),
+    C == "je suis allé".
+
+test(participio_femenino_con_auxiliar_incorrecto) :-
+    corrector:corregir_texto('j\'ai allée', C),
+    C == "je suis allée".
+
+test(participio_femenino_valido) :-
+    corrector:corregir_texto('je suis allée', C),
+    C == "je suis allée".
+
+% Verbos irregulares de être.
+test(irregular_venir) :-
+    corrector:corregir_texto('elle a venu', C),
+    C == "elle est venue".
+
+test(irregular_naitre) :-
+    corrector:corregir_texto('il a né', C),
+    C == "il est né".
+
+test(irregular_mourir) :-
+    corrector:corregir_texto('elle a mort', C),
+    C == "elle est morte".
+
+test(irregular_rester) :-
+    corrector:corregir_texto('il a resté', C),
+    C == "il est resté".
+
+% Verbos de avoir con auxiliar correcto no se tocan.
+test(avoir_etre_participio) :-
+    corrector:corregir_texto('il a été', C),
+    C == "il a été".
+
+test(avoir_avoir_participio) :-
+    corrector:corregir_texto('elle a eu', C),
+    C == "elle a eu".
+
+% El corrector conserva mayúscula y puntuación.
+test(preserva_mayuscula_puntuacion) :-
+    corrector:corregir_texto('Il a allé.', C),
+    C == "Il est allé.".
+
+test(preserva_fusion_mayuscula) :-
+    corrector:corregir_texto('J\'ai allé.', C),
+    C == "Je suis allé.".
+
+% Aplicar la corrección dos veces no cambia el resultado.
+test(idempotente) :-
+    corrector:corregir_texto('elle a allé', C1),
+    corrector:corregir_texto(C1, C2),
+    C2 == C1.
+
+% API: dos diagnósticos con spans de caracteres disjuntos.
+test(api_dos_hallazgos) :-
+    api:diagnosticar('elle a allé',
+        resultado([diagnostico(passe_compose, span(1, 2, _, _), _, _, _, _),
+                   diagnostico(passe_compose, span(2, 3, _, _), _, _, _, _)],
+                  C)),
+    C == "elle est allée".
+
+test(api_jai_span_fusionado) :-
+    api:diagnosticar('j\'ai allé',
+        resultado([diagnostico(passe_compose, span(0, 1, _, _), _, _, _, _)],
+                  C)),
+    C == "je suis allé".
+
+:- end_tests(passe_compose_borde).

@@ -7,6 +7,7 @@
 :- use_module(reglas/elision).
 :- use_module(reglas/subjuntivo).
 :- use_module(reglas/concordancia_sv).
+:- use_module(reglas/passe_compose).
 
 % --- Registro de reglas (base de conocimiento del motor) ---
 % regla(+Tipo, +Nivel, +Detector)
@@ -16,6 +17,7 @@ regla(edad,            tokens, detector:detector_edad).
 regla(elision,         tokens, elision:detectar_elision_tokens).
 regla(subjuntivo,      ast,    subjuntivo:detectar_subjuntivo).
 regla(concordancia_sv, ast,    concordancia_sv:detectar_concordancia_sv).
+regla(passe_compose,   ast,    passe_compose:detectar_passe_compose).
 
 % detectar(+Texto, -Hallazgos)
 % Hallazgos = [hallazgo(Tipo, TokIni, TokFin, Reemplazo)]

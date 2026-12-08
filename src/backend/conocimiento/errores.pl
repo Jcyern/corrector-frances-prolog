@@ -36,6 +36,13 @@ error_info(concordancia_sv,
     'verbo conjugado según el sujeto',
     'Completa: Ils ___ français (parler)').
 
+% Error de passé composé: auxiliar incorrecto y concordancia del participio.
+error_info(passe_compose,
+    'Error de passé composé: el auxiliar debe ser el correcto (être con los verbos de movimiento o cambio de estado, avoir con el resto) y concordar con el sujeto; con être el participio concuerda.',
+    'Ejemplo: "il a allé" -> "il est allé"; "elle a allé" -> "elle est allée"; "tu a mangé" -> "tu as mangé"; "j\'ai allé" -> "je suis allé".',
+    'auxiliar correcto + participio (con concordancia si es être)',
+    'Corrige: J\'ai allé -> Je suis allé').
+
 % --- Metadatos para el catálogo de errores del frontend ---
 % Se mantienen aquí para que la web y la CLI no dupliquen información: al
 % añadir un error nuevo, basta con darle título y ejemplos en este módulo.
@@ -44,11 +51,13 @@ error_titulo(edad,            'Error de edad').
 error_titulo(elision,         'Error de elisión').
 error_titulo(subjuntivo,      'Error de subjuntivo').
 error_titulo(concordancia_sv, 'Error de concordancia sujeto-verbo').
+error_titulo(passe_compose,   'Error de passé composé').
 
 error_ejemplo(edad,            'je suis 25 ans',        'j\'ai 25 ans').
 error_ejemplo(elision,         'je me appelle',         'je m\'appelle').
 error_ejemplo(subjuntivo,      'il faut que tu viens',  'il faut que tu viennes').
 error_ejemplo(concordancia_sv, 'ils parle français',    'ils parlent français').
+error_ejemplo(passe_compose,   'j\'ai allé',             'je suis allé').
 
 % error_descripcion(+Tipo, -Descripcion)
 % Explicación sin el prefijo "Error de <tipo>: ", para usarla como cuerpo de

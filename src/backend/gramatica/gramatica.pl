@@ -2,6 +2,7 @@
 
 :- use_module('../conocimiento/lexico').
 :- use_module('../conocimiento/conjugaciones').
+:- use_module(ast_gram).
 
 % parsear(+Toks, -AST)
 %   Toks = [tok(Palabra, TokIni, TokFin, CharIni, CharFin)]
@@ -31,10 +32,24 @@ parsear(Toks, AST) :-
     ).
 
 % contiene_sub(+AST): ¿hay una subordinada en algún punto del árbol?
-contiene_sub(sub(_, _, _)).
-contiene_sub(oracion(_, _, Sub, _)) :- contiene_sub(Sub).
+% El recorrido lo aporta ast_gram; así un nodo nuevo solo se declara allí.
+contiene_sub(AST) :-
+    once(ast_gram:ast_nodos(AST, sub(_, _, _))).
 
 % --- Gramática (DCG) ---
+
+% Caso especial: el tokenizador no separa el apóstrofo, así que "j'ai" llega
+% como un único token. El sujeto (je) y el auxiliar (ai) comparten span para
+% que la regla sepa que la corrección debe reemplazar "j'ai" por "je suis".
+oracion(oracion(sn(je, sg, 1, span(I, I1)),
+                sv(verbo_compuesto(aux(ai, avoir, sg, 1, span(I, I1)),
+                                   part(FormaPart, Lemma, Gen, NumP, span(IP, FP)),
+                                   span(I, FP)),
+                   sg, 1, span(I, FP)),
+                ninguno,
+                span(I, FP))) -->
+    [tok('j\'ai', I, I1, _, _), tok(FormaPart, IP, FP, _, _)],
+    { participio(Lemma, FormaPart, Gen, NumP) }.
 
 oracion(oracion(SN, SV, Sub, span(I, F))) -->
     sn(SN),
@@ -50,6 +65,17 @@ oracion(oracion(SN, SV, Sub, span(I, F))) -->
 sn(sn(Pron, Num, Per, span(I, I1))) -->
     [tok(Pron, I, I1, _, _)],
     { lexico:pronombre(Pron, Num, Per) }.
+
+% Verbo compuesto: auxiliar + participio. Esta cláusula va ANTES de la simple
+% porque parsear/2 tolera tokens sobrantes: si la simple fuera primero,
+% "il a allé" se quedaría en sv(a) y el participio se perdería.
+sv(sv(verbo_compuesto(aux(FA, Tipo, Num, Per, span(IA, FAux)),
+                      part(FormaPart, Lemma, Gen, NumP, span(IP, FP)),
+                      span(IA, FP)),
+       Num, Per, span(IA, FP))) -->
+    [tok(FA, IA, FAux, _, _), tok(FormaPart, IP, FP, _, _)],
+    { forma_auxiliar(FA, Tipo, Num, Per),
+      participio(Lemma, FormaPart, Gen, NumP) }.
 
 sv(sv(Verbo, Num, Per, span(I, I1))) -->
     [tok(Forma, I, I1, _, _)],
@@ -78,8 +104,7 @@ rasgos_verbo(Forma, desc, desc, desc, desc, desc) :-
     \+ conj(_, _, _, _, _, Forma).
 
 % --- Spans ---
-
-span_de(oracion(_, _, _, span(I, F)), I, F).
-span_de(sn(_, _, _, span(I, F)), I, F).
-span_de(sv(_, _, _, span(I, F)), I, F).
-span_de(sub(_, _, span(I, F)), I, F).
+% La tabla de spans vive en ast_gram. Esta fachada conserva el nombre local
+% que usan las acciones de la DCG.
+span_de(Nodo, I, F) :-
+    ast_gram:ast_span(Nodo, span(I, F)).

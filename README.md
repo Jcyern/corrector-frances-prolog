@@ -18,19 +18,21 @@ src/
       tokenizar.pl    # oración -> lista de tokens
     gramatica/
       gramatica.pl    # parser DCG permisivo (parsear/2) -> AST con spans
+      ast_gram.pl     # tabla de nodos: spans y recorrido del AST
     motor/
       detector.pl     # motor de detección (detectar/2)
       reglas/
         elision.pl         # regla de elisión (tokens)
         subjuntivo.pl      # regla de subjuntivo (AST)
         concordancia_sv.pl # regla de concordancia sujeto-verbo (AST)
+        passe_compose.pl   # regla de passé composé (AST)
     correccion/
       corrector.pl    # corrección de la oración (corregir_texto/2)
     conocimiento/
       errores.pl      # base de conocimiento (error_info/5)
       ejercicios.pl   # generación de ejercicios (generar_ejercicio/2)
-      lexico.pl       # pronombres sujeto (pronombre/3)
-      conjugaciones.pl # presente indicativo/subjuntivo (conj/6)
+      lexico.pl       # pronombres sujeto (pronombre/3) y género
+      conjugaciones.pl # conjugaciones, auxiliares y participios
   frontend/           # Interfaces de usuario (I/O)
     cli.pl            # interfaz de línea de comandos (run/0, demo/0)
     web.pl            # servidor HTTP (servidor/0)
@@ -88,6 +90,11 @@ errores detectables.
    | `je est` | Corrige a `je suis` (la elisión no tapa la concordancia) |
    | `tu est 25 ans` | Corrige a `tu as 25 ans` (errores encadenados) |
    | `il faut que tu viens` | Detecta `subjuntivo` y corrige a `il faut que tu viennes` |
+   | `il a allé` | Detecta `passe_compose` y corrige a `il est allé` |
+   | `elle a allé` | Detecta `passe_compose` y corrige a `elle est allée` |
+   | `j'ai allé` | Detecta `passe_compose` y corrige a `je suis allé` |
+   | `tu a mangé` | Detecta `passe_compose` y corrige a `tu as mangé` |
+   | `vous êtes allé` | "No se detectaron errores" (cortesía singular) |
    | `j'ai 25 ans` | "No se detectaron errores de francés" |
 
    El catálogo de errores que reconoce el motor está en:
