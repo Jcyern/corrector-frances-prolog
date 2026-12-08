@@ -1,8 +1,26 @@
-# Proyecto Prolog
+# Corrector de francés para hispanohablantes (Prolog)
 
-Sistema experto en SWI-Prolog que diagnostica y corrige errores típicos del
-francés en estudiantes hispanohablantes, para la asignatura de Programación
-Declarativa.
+Sistema experto en **SWI-Prolog** que detecta y corrige errores típicos que
+cometen los estudiantes hispanohablantes al escribir en francés. Es el
+proyecto de la asignatura **Programación Declarativa**.
+
+El motor analiza la oración, la convierte en un AST con posiciones (spans) y
+aplica reglas declarativas. Para cada error devuelve un **diagnóstico**
+(tipo, explicación, regla y ejercicio) y, además, la **oración corregida**.
+
+**Errores que reconoce:**
+
+| Tipo | Ejemplo | Corrección |
+|---|---|---|
+| `edad` | `je suis 25 ans` | `j'ai 25 ans` |
+| `elision` | `le enfant` | `l'enfant` |
+| `concordancia_sv` | `tu est` | `tu es` |
+| `subjuntivo` | `il faut que tu viens` | `il faut que tu viennes` |
+| `passe_compose` | `il a allé` | `il est allé` |
+
+El mismo motor se expone en dos interfaces: una **CLI** y una **web** en
+`http://localhost:8080`, con catálogo de errores y página de pruebas de
+aceptación (`/pruebas`).
 
 ## Requisitos
 
