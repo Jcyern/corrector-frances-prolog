@@ -13,7 +13,8 @@
 %   span/4 agrupa el intervalo de tokens (para editar) y el de caracteres
 %   (para resaltar en la interfaz).
 diagnosticar(Texto, resultado(Diagnosticos, Corregida)) :-
-    detector:detectar(Texto, Hallazgos),
+    detector:detectar(Texto, Crudos),
+    detector:resolver_hallazgos(Crudos, Hallazgos),
     tokenizar:tokenizar_con_pos(Texto, Toks),
     findall(
         diagnostico(Tipo, span(TokIni, TokFin, CharIni, CharFin),
@@ -23,7 +24,7 @@ diagnosticar(Texto, resultado(Diagnosticos, Corregida)) :-
           info_error(Tipo, Desc, Regla, Correccion, Ejercicio)
         ),
         Diagnosticos),
-    (   Hallazgos == []
+    (   Crudos == []
     ->  texto_normal(Texto, Corregida)
     ;   corrector:corregir_texto(Texto, Corregida)
     ).

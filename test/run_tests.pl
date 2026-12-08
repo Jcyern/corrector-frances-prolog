@@ -7,6 +7,7 @@
 :- use_module('../src/backend/conocimiento/conjugaciones.pl').
 :- use_module('../src/backend/conocimiento/lexico.pl').
 :- use_module('../src/backend/conocimiento/errores.pl').
+:- use_module('../src/backend/conocimiento/pruebas.pl').
 :- use_module('../src/backend/api.pl').
 :- use_module('../src/backend/motor/reglas/elision.pl').
 :- use_module('../src/frontend/web.pl').
@@ -378,7 +379,69 @@ test(api_ordena_por_posicion) :-
     Diagnosticos = [ diagnostico(elision, span(1, 3, _, _), _, _, _, _),
                      diagnostico(edad,    span(4, 6, _, _), _, _, _, _) ].
 
+% La elisión no debe reportarse cuando su tramo lo explica otra regla: el
+% auxiliar de "a allé" es el error raíz y la elisión depende de él.
+test(api_elision_cede_ante_passe_compose) :-
+    api:diagnosticar('je a allé',
+        resultado([diagnostico(passe_compose, span(1, 2, _, _), _, _, _, _)], C)),
+    C == "je suis allé".
+
+test(api_elision_cede_ante_concordancia) :-
+    api:diagnosticar('je est',
+        resultado([diagnostico(concordancia_sv, span(1, 2, _, _), _, _, _, _)], C)),
+    C == "je suis".
+
+% Sin conflicto, la elisión se sigue reportando.
+test(api_elision_sin_conflicto) :-
+    api:diagnosticar('je me appelle',
+        resultado([diagnostico(elision, span(1, 3, _, _), _, _, _, _)], C)),
+    C == "je m'appelle".
+
 :- end_tests(api).
+
+:- begin_tests(conflictos).
+
+test(prioridad_alta_gana) :-
+    detector:resolver_hallazgos(
+        [hallazgo(elision, 0, 2, [x]),
+         hallazgo(passe_compose, 1, 2, [y])],
+        R),
+    R == [hallazgo(passe_compose, 1, 2, [y])].
+
+% Los tramos adyacentes no solapan: "elle a allé" conserva auxiliar y participio.
+test(adyacentes_no_solapan) :-
+    detector:resolver_hallazgos(
+        [hallazgo(passe_compose, 1, 2, [a]),
+         hallazgo(passe_compose, 2, 3, [b])],
+        R),
+    R == [hallazgo(passe_compose, 1, 2, [a]),
+          hallazgo(passe_compose, 2, 3, [b])].
+
+% Un tipo sin prioridad declarada usa el valor por defecto (20) y gana a la
+% elisión (10).
+test(tipo_sin_prioridad_gana_a_elision) :-
+    detector:resolver_hallazgos(
+        [hallazgo(elision, 0, 2, [x]),
+         hallazgo(otra, 1, 2, [y])],
+        R),
+    R == [hallazgo(otra, 1, 2, [y])].
+
+test(duplicados_se_descartan) :-
+    detector:resolver_hallazgos(
+        [hallazgo(elision, 1, 3, [x]),
+         hallazgo(elision, 1, 3, [x])],
+        R),
+    R == [hallazgo(elision, 1, 3, [x])].
+
+test(conserva_orden_de_aparicion) :-
+    detector:resolver_hallazgos(
+        [hallazgo(elision, 5, 7, [b]),
+         hallazgo(edad, 0, 2, [a])],
+        R),
+    R == [hallazgo(edad, 0, 2, [a]),
+          hallazgo(elision, 5, 7, [b])].
+
+:- end_tests(conflictos).
 
 :- begin_tests(web).
 
@@ -1006,3 +1069,34 @@ test(api_jai_span_fusionado) :-
     C == "je suis allé".
 
 :- end_tests(passe_compose_borde).
+
+% ------------------------------------------------------------------
+% Corpus de pruebas manuales: la misma fuente que alimenta /pruebas.
+% ------------------------------------------------------------------
+
+:- begin_tests(pruebas_manuales).
+
+% Todo caso debe pertenecer a un grupo declarado (evita huérfanos).
+test(corpus_sin_grupo_huerfano) :-
+    forall(pruebas:caso(Grupo, _, _, _, _), pruebas:grupo(Grupo, _)).
+
+% El corpus no puede mentir: cada fila debe coincidir con el motor real.
+test(corpus_coincide_con_el_motor) :-
+    forall(pruebas:caso(_, Entrada, N, Tipos, Corregida),
+        ( api:diagnosticar(Entrada, resultado(Diagnosticos, C)),
+          length(Diagnosticos, N),
+          findall(Tipo,
+              member(diagnostico(Tipo, _, _, _, _, _), Diagnosticos),
+              TiposReal),
+          msort(TiposReal, A),
+          msort(Tipos, B),
+          A == B,
+          C == Corregida
+        )).
+
+% La página /pruebas no debe pintar ningún ❌.
+test(pagina_sin_fallos) :-
+    once(phrase(web:pruebas_manuales, Tokens)),
+    \+ memberchk('❌', Tokens).
+
+:- end_tests(pruebas_manuales).

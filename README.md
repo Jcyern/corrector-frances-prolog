@@ -33,6 +33,7 @@ src/
       ejercicios.pl   # generación de ejercicios (generar_ejercicio/2)
       lexico.pl       # pronombres sujeto (pronombre/3) y género
       conjugaciones.pl # conjugaciones, auxiliares y participios
+      pruebas.pl      # corpus de pruebas manuales (página /pruebas)
   frontend/           # Interfaces de usuario (I/O)
     cli.pl            # interfaz de línea de comandos (run/0, demo/0)
     web.pl            # servidor HTTP (servidor/0)
@@ -88,6 +89,7 @@ errores detectables.
    | `tu est` | Detecta `concordancia_sv` y corrige a `tu es` |
    | `ils parle` | Detecta `concordancia_sv` y corrige a `ils parlent` |
    | `je est` | Corrige a `je suis` (la elisión no tapa la concordancia) |
+   | `je a allé` | Detecta solo `passe_compose` (la elisión cede) y corrige a `je suis allé` |
    | `tu est 25 ans` | Corrige a `tu as 25 ans` (errores encadenados) |
    | `il faut que tu viens` | Detecta `subjuntivo` y corrige a `il faut que tu viennes` |
    | `il a allé` | Detecta `passe_compose` y corrige a `il est allé` |
@@ -116,6 +118,22 @@ errores detectables.
 > El servidor escucha solo en localhost (`127.0.0.1:8080`). Si el puerto está
 > ocupado, cámbialo en `servidor/0` de `src/frontend/web.pl`
 > (`http_server(http_dispatch, [port('127.0.0.1':8080)])`).
+
+### Pruebas manuales desde el navegador
+
+Con el servidor levantado, abre:
+
+```
+http://localhost:8080/pruebas
+```
+
+Es una página de aceptación pensada para quien no domina el francés: muestra
+cada oración de prueba, el resultado esperado y el resultado real, y marca
+✅/❌. También tiene casillas para ir revisando a mano. Si alguna fila sale ❌,
+es un fallo real del motor o del corpus (no de la vista).
+
+El corpus vive en `src/backend/conocimiento/pruebas.pl` y es el mismo que usan
+los tests, así que la página y `run_tests.pl` no pueden contradecirse.
 
 ### Ejecutar pruebas unitarias
 

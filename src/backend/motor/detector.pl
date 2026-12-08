@@ -1,4 +1,4 @@
-:- module(detector, [detectar/2]).
+:- module(detector, [detectar/2, resolver_hallazgos/2]).
 
 :- use_module('../texto/tokenizar').
 :- use_module('../gramatica/gramatica').
@@ -46,6 +46,59 @@ ordenar_hallazgos(Hs, Ordenados) :-
 
 hallazgo_clave(hallazgo(Tipo, D, H, Rep), D-hallazgo(Tipo, D, H, Rep)).
 clave_hallazgo(_-Hallazgo, Hallazgo).
+
+% --- Prioridades y resolución de conflictos ---
+% Un tramo de tokens se explica por un solo error. Cuando dos hallazgos
+% solapan (p. ej. la elisión "je a" y el auxiliar de "a allé"), gana la regla
+% de mayor prioridad. El criterio no es la gravedad sino la dependencia: la
+% regla que reescribe la palabra de la que otra depende va primero. La elisión
+% es de superficie (depende de la palabra siguiente), así que cede.
+prioridad_declarada(passe_compose,   50).
+prioridad_declarada(subjuntivo,      50).
+prioridad_declarada(concordancia_sv, 40).
+prioridad_declarada(edad,            40).
+prioridad_declarada(elision,         10).
+
+% prioridad(+Tipo, -Peso). Determinista: la declarada o 20 por defecto.
+% El valor por defecto queda por encima de la elisión para que una regla nueva
+% no quede silenciosamente por debajo de una regla de superficie.
+prioridad(Tipo, Peso) :-
+    (   prioridad_declarada(Tipo, P)
+    ->  Peso = P
+    ;   Peso = 20
+    ).
+
+% resolver_hallazgos(+Crudos, -Coherentes)
+% Ordena por prioridad y descarta los hallazgos que solapan con uno ya
+% aceptado. Conserva el orden de aparición en el texto.
+resolver_hallazgos(Crudos, Coherentes) :-
+    maplist(clave_conflicto, Crudos, Pares),
+    msort(Pares, Ordenados),
+    aceptar_sin_solape(Ordenados, [], Aceptados),
+    ordenar_hallazgos(Aceptados, Coherentes).
+
+% Clave de orden separada del hallazgo:
+%   -P  prioridad alta primero
+%    D  empieza antes primero
+%   -H  a igual inicio, el más largo primero
+clave_conflicto(hallazgo(T, D, H, R), clave(NegP, D, NegH)-hallazgo(T, D, H, R)) :-
+    prioridad(T, P),
+    NegP is -P,
+    NegH is -H.
+
+aceptar_sin_solape([], _, []).
+aceptar_sin_solape([_-hallazgo(T, D, H, R)|Resto], Vistos, Out) :-
+    (   solapa(D-H, Vistos)
+    ->  aceptar_sin_solape(Resto, Vistos, Out)
+    ;   Out = [hallazgo(T, D, H, R)|Out2],
+        aceptar_sin_solape(Resto, [D-H|Vistos], Out2)
+    ).
+
+% Intersección real de tramos [D,H): los adyacentes (D =:= H2) no solapan.
+solapa(D-H, Vistos) :-
+    member(D2-H2, Vistos),
+    D < H2,
+    D2 < H.
 
 % ¿Alguna regla registrada requiere el árbol sintáctico?
 necesita_ast :-

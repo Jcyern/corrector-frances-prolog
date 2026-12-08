@@ -12,10 +12,12 @@
 :- use_module(library(apply)).
 :- use_module('../backend/api.pl').
 :- use_module('../backend/conocimiento/errores.pl').
+:- use_module('../backend/conocimiento/pruebas.pl').
 
 :- http_handler(root(.), pagina_inicial, []).
 :- http_handler(root(analizar), pagina_resultado, [method(post)]).
 :- http_handler(root(errores), pagina_errores, []).
+:- http_handler(root(pruebas), pagina_pruebas, []).
 
 % Sirve los estáticos (CSS/JS) desde src/frontend/assets.
 :- prolog_load_context(directory, WebDir),
@@ -35,7 +37,8 @@ cabecera_sitio -->
         p(class('site-subtitle'), 'Diagnóstico, corrección y práctica de errores típicos'),
         nav(class('site-nav'),
           [ a([href('/'), class('site-nav__link')], 'Analizar'),
-            a([href('/errores'), class('site-nav__link')], 'Errores detectables')
+            a([href('/errores'), class('site-nav__link')], 'Errores detectables'),
+            a([href('/pruebas'), class('site-nav__link')], 'Pruebas')
           ])
       ])).
 
@@ -89,6 +92,34 @@ pagina_errores(_Request) :-
                     ]),
                   p(class('catalog-note'),
                     'El subjuntivo se comprueba tras "il faut que" y con las formas verbales del léxico actual.'),
+                  p(class('back-link'), a(href('/'), '← Volver al analizador'))
+                ]),
+              \pie_sitio
+            ]),
+          script([src('/assets/app.js')], '')
+        ]).
+
+% --- Ruta: pruebas manuales de aceptación ---
+% Cada fila compara el resultado esperado (corpus pruebas.pl) con el que
+% produce el motor. Así la revisión no depende de saber francés.
+pagina_pruebas(_Request) :-
+    reply_html_page(
+        [ title('Pruebas manuales - Francés'),
+          meta([name('viewport'), content('width=device-width, initial-scale=1')]),
+          link([rel(stylesheet), href('/assets/style.css')])
+        ],
+        [ div(class('page'),
+            [ \cabecera_sitio,
+              main(class('content'),
+                [ section(class('card'),
+                    [ h2(class('catalog-title'), 'Pruebas manuales de la interfaz'),
+                      p(class('catalog-intro'),
+                        'Cada fila compara el resultado esperado con el que produce el motor. No hace falta saber francés: basta con que el estado sea ✅.'),
+                      \resumen_pruebas,
+                      \pruebas_manuales
+                    ]),
+                  p(class('catalog-note'),
+                    'Las casillas son para revisar a mano; el ✅/❌ lo calcula la propia aplicación.'),
                   p(class('back-link'), a(href('/'), '← Volver al analizador'))
                 ]),
               \pie_sitio
@@ -260,3 +291,102 @@ trocear(Chars, Pos, [CI-CF|Rangos], Fragmentos) :-
 frags_terms([], []).
 frags_terms([texto(S)|Fs], [S|Ts]) :- frags_terms(Fs, Ts).
 frags_terms([marcado(S)|Fs], [mark(class('hl'), S)|Ts]) :- frags_terms(Fs, Ts).
+
+% --- Pruebas manuales (DCG sobre html_write) ---
+
+% resumen_pruebas//0: cuántos casos coinciden con el resultado esperado.
+resumen_pruebas -->
+    { findall(_, pruebas:caso(_, _, _, _, _), Todos),
+      length(Todos, Total),
+      findall(_, ( pruebas:caso(_, E, N, T, C),
+                   coincide_prueba(E, N, T, C) ),
+              Correctos),
+      length(Correctos, Ok),
+      (   Ok =:= Total
+      ->  Clase = 'test-summary test-summary--ok'
+      ;   Clase = 'test-summary test-summary--fail'
+      )
+    },
+    html(p(class(Clase),
+        [ 'Casos correctos: ', strong(Ok), ' / ', Total ])).
+
+% pruebas_manuales//0: recorre los grupos en el orden declarado.
+pruebas_manuales -->
+    { findall(G, pruebas:grupo(G, _), Grupos) },
+    pruebas_grupos(Grupos).
+
+pruebas_grupos([]) --> [].
+pruebas_grupos([Grupo|Resto]) -->
+    { pruebas:grupo(Grupo, Titulo) },
+    html(h2(class('test-group'), Titulo)),
+    tabla_grupo(Grupo),
+    nota_de_grupo(Grupo),
+    pruebas_grupos(Resto).
+
+nota_de_grupo(Grupo) -->
+    (   { pruebas:nota_grupo(Grupo, Nota) }
+    ->  html(p(class('catalog-note'), Nota))
+    ;   []
+    ).
+
+tabla_grupo(Grupo) -->
+    { findall(c(E, N, T, C), pruebas:caso(Grupo, E, N, T, C), Casos),
+      maplist(fila_prueba, Casos, Filas)
+    },
+    html(div(class('test-table-wrap'),
+        table(class('test-table'),
+            [ thead(tr([ th('Entrada'), th('N'), th('Tipo'),
+                         th('Corregida esperada'), th('Estado'), th('¿OK?') ])),
+              tbody(Filas)
+            ]))).
+
+% fila_prueba(+Caso, -TerminoHTML)
+fila_prueba(c(Entrada, N, Tipos, Corregida),
+            tr([ td(code(Entrada)),
+                 td(N),
+                 td(TiposTexto),
+                 td(code(Corregida)),
+                 td(class(Clase), [Simbolo|Detalle]),
+                 td(class('test-check'), input([type(checkbox)]))
+               ])) :-
+    tipos_texto(Tipos, TiposTexto),
+    estado_prueba(Entrada, N, Tipos, Corregida, Simbolo, Clase, Detalle).
+
+% estado_prueba(+Entrada, +N, +Tipos, +Corregida, -Simbolo, -Clase, -Detalle)
+estado_prueba(Entrada, N, Tipos, Corregida, Simbolo, Clase, Detalle) :-
+    (   coincide_prueba(Entrada, N, Tipos, Corregida)
+    ->  Simbolo = '✅',
+        Clase = 'test-status test-status--ok',
+        Detalle = []
+    ;   Simbolo = '❌',
+        Clase = 'test-status test-status--fail',
+        detalle_actual(Entrada, Detalle)
+    ).
+
+detalle_actual(Entrada, [span(class('test-detail'), Texto)]) :-
+    resultado_real(Entrada, N, Tipos, Corregida),
+    tipos_texto(Tipos, TiposTexto),
+    format(atom(Texto), 'Actual: ~w error(es) [~w] → ~w',
+           [N, TiposTexto, Corregida]).
+
+% coincide_prueba(+Entrada, +N, +Tipos, +Corregida)
+coincide_prueba(Entrada, N, Tipos, Corregida) :-
+    resultado_real(Entrada, NReal, TiposReal, CorregidaReal),
+    NReal =:= N,
+    msort(TiposReal, A),
+    msort(Tipos, B),
+    A == B,
+    CorregidaReal == Corregida.
+
+% resultado_real(+Entrada, -N, -Tipos, -Corregida)
+resultado_real(Entrada, N, Tipos, Corregida) :-
+    api:diagnosticar(Entrada, resultado(Diagnosticos, Corregida)),
+    length(Diagnosticos, N),
+    findall(Tipo,
+        member(diagnostico(Tipo, _, _, _, _, _), Diagnosticos),
+        Tipos).
+
+tipos_texto([], '—').
+tipos_texto(Tipos, Texto) :-
+    Tipos \== [],
+    atomic_list_concat(Tipos, ', ', Texto).
