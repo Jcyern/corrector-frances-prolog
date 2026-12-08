@@ -5,6 +5,7 @@
 :- use_module('../src/backend/correccion/corrector.pl').
 :- use_module('../src/backend/conocimiento/ejercicios.pl').
 :- use_module('../src/backend/conocimiento/conjugaciones.pl').
+:- use_module('../src/backend/conocimiento/lexico.pl').
 :- use_module('../src/backend/conocimiento/errores.pl').
 :- use_module('../src/backend/api.pl').
 :- use_module('../src/backend/motor/reglas/elision.pl').
@@ -732,3 +733,31 @@ test(ast_hijos_part_hoja) :-
     ast_gram:ast_hijos(part(allé, aller, m, sg, span(2, 3)), []).
 
 :- end_tests(ast_gram).
+
+:- begin_tests(passe_compose_datos).
+
+test(auxiliar_aller_etre) :-
+    conjugaciones:auxiliar(aller, etre).
+
+test(auxiliar_parler_avoir) :-
+    conjugaciones:auxiliar(parler, avoir).
+
+test(participio_aller_femenino_plural) :-
+    conjugaciones:participio(aller, allées, f, pl).
+
+test(participio_naitre_femenino) :-
+    conjugaciones:participio(naître, née, f, sg).
+
+test(forma_auxiliar_suis) :-
+    conjugaciones:forma_auxiliar(suis, etre, sg, 1).
+
+test(forma_auxiliar_ont, [nondet]) :-
+    conjugaciones:forma_auxiliar(ont, avoir, pl, 3).
+
+test(genero_elle) :-
+    lexico:genero_pronombre(elle, f).
+
+test(genero_je_desconocido) :-
+    lexico:genero_pronombre(je, desconocido).
+
+:- end_tests(passe_compose_datos).
