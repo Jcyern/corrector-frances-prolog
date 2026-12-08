@@ -761,3 +761,51 @@ test(genero_je_desconocido) :-
     lexico:genero_pronombre(je, desconocido).
 
 :- end_tests(passe_compose_datos).
+
+:- begin_tests(passe_compose_parser).
+
+test(parsea_auxiliar_avoir) :-
+    tokenizar:tokenizar_con_pos('il a allé', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(sn(il, sg, 3, _),
+                  sv(verbo_compuesto(aux(a, avoir, sg, 3, span(1, 2)),
+                                     part(allé, aller, m, sg, span(2, 3)),
+                                     span(1, 3)),
+                     sg, 3, span(1, 3)),
+                  ninguno,
+                  span(0, 3)).
+
+test(parsea_auxiliar_etre) :-
+    tokenizar:tokenizar_con_pos('il est allé', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(_, sv(verbo_compuesto(aux(est, etre, sg, 3, _),
+                                        part(allé, aller, _, _, _), _),
+                        _, _, _), _, _).
+
+test(parsea_femenino_plural) :-
+    tokenizar:tokenizar_con_pos('elles sont allées', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(sn(elles, pl, 3, _),
+                  sv(verbo_compuesto(aux(sont, etre, pl, 3, _),
+                                     part(allées, aller, f, pl, _), _),
+                     pl, 3, _), _, _).
+
+test(parsea_jai_fusionado) :-
+    tokenizar:tokenizar_con_pos('j\'ai allé', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(sn(je, sg, 1, span(0, 1)),
+                  sv(verbo_compuesto(aux(ai, avoir, sg, 1, span(0, 1)),
+                                     part(allé, aller, m, sg, span(1, 2)),
+                                     span(0, 2)),
+                     sg, 1, span(0, 2)),
+                  ninguno,
+                  span(0, 2)).
+
+test(parsea_jai_avoir_sin_concordancia) :-
+    tokenizar:tokenizar_con_pos('j\'ai mangé', Toks),
+    parsear_fase_b(Toks, AST),
+    AST = oracion(_, sv(verbo_compuesto(aux(ai, avoir, sg, 1, _),
+                                        part(mangé, manger, _, _, _), _),
+                        _, _, _), _, _).
+
+:- end_tests(passe_compose_parser).

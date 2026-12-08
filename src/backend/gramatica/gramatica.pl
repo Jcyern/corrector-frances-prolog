@@ -38,6 +38,19 @@ contiene_sub(AST) :-
 
 % --- Gramática (DCG) ---
 
+% Caso especial: el tokenizador no separa el apóstrofo, así que "j'ai" llega
+% como un único token. El sujeto (je) y el auxiliar (ai) comparten span para
+% que la regla sepa que la corrección debe reemplazar "j'ai" por "je suis".
+oracion(oracion(sn(je, sg, 1, span(I, I1)),
+                sv(verbo_compuesto(aux(ai, avoir, sg, 1, span(I, I1)),
+                                   part(FormaPart, Lemma, Gen, NumP, span(IP, FP)),
+                                   span(I, FP)),
+                   sg, 1, span(I, FP)),
+                ninguno,
+                span(I, FP))) -->
+    [tok('j\'ai', I, I1, _, _), tok(FormaPart, IP, FP, _, _)],
+    { participio(Lemma, FormaPart, Gen, NumP) }.
+
 oracion(oracion(SN, SV, Sub, span(I, F))) -->
     sn(SN),
     sv(SV),
@@ -52,6 +65,17 @@ oracion(oracion(SN, SV, Sub, span(I, F))) -->
 sn(sn(Pron, Num, Per, span(I, I1))) -->
     [tok(Pron, I, I1, _, _)],
     { lexico:pronombre(Pron, Num, Per) }.
+
+% Verbo compuesto: auxiliar + participio. Esta cláusula va ANTES de la simple
+% porque parsear/2 tolera tokens sobrantes: si la simple fuera primero,
+% "il a allé" se quedaría en sv(a) y el participio se perdería.
+sv(sv(verbo_compuesto(aux(FA, Tipo, Num, Per, span(IA, FAux)),
+                      part(FormaPart, Lemma, Gen, NumP, span(IP, FP)),
+                      span(IA, FP)),
+       Num, Per, span(IA, FP))) -->
+    [tok(FA, IA, FAux, _, _), tok(FormaPart, IP, FP, _, _)],
+    { forma_auxiliar(FA, Tipo, Num, Per),
+      participio(Lemma, FormaPart, Gen, NumP) }.
 
 sv(sv(Verbo, Num, Per, span(I, I1))) -->
     [tok(Forma, I, I1, _, _)],
