@@ -71,8 +71,11 @@ aux_seguro(avoir, AuxF) :-
 % Con "j'ai" el sujeto y el auxiliar comparten span porque el tokenizador deja
 % el apóstrofo dentro del token. En ese caso hay que reemplazar "j'ai" por
 % "je suis", no solo por "suis".
-reemplazo_aux(Pron, span(I, F), span(I, F), AuxOk, [Pron, AuxOk]) :- !.
-reemplazo_aux(_, _, _, AuxOk, [AuxOk]).
+reemplazo_aux(Pron, span(I, F), span(I2, F2), AuxOk, Reemplazo) :-
+    (   I == I2, F == F2
+    ->  Reemplazo = [Pron, AuxOk]
+    ;   Reemplazo = [AuxOk]
+    ).
 
 % participio_ok(+Lemma, +Forma, +Genero, +Numero)
 % Con género desconocido (je/tu/nous/vous/on) se acepta cualquier género para
