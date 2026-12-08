@@ -877,3 +877,132 @@ test(no_marca_posible_pasiva) :-
     C == "je suis mangé".
 
 :- end_tests(passe_compose_regla).
+
+:- begin_tests(passe_compose_borde).
+
+% "vous" puede ser singular de cortesía o plural: las cuatro formas del
+% participio son válidas y no deben corregirse.
+test(vous_singular_masculino) :-
+    corrector:corregir_texto('vous êtes allé', C),
+    C == "vous êtes allé".
+
+test(vous_singular_femenino) :-
+    corrector:corregir_texto('vous êtes allée', C),
+    C == "vous êtes allée".
+
+test(vous_plural_masculino) :-
+    corrector:corregir_texto('vous êtes allés', C),
+    C == "vous êtes allés".
+
+test(vous_plural_femenino) :-
+    corrector:corregir_texto('vous êtes allées', C),
+    C == "vous êtes allées".
+
+test(vous_corrige_auxiliar) :-
+    corrector:corregir_texto('vous a allé', C),
+    C == "vous êtes allé".
+
+% "on" puede significar "nosotros": también se aceptan las cuatro formas.
+test(on_singular_masculino) :-
+    corrector:corregir_texto('on est allé', C),
+    C == "on est allé".
+
+test(on_plural_masculino) :-
+    corrector:corregir_texto('on est allés', C),
+    C == "on est allés".
+
+test(on_singular_femenino) :-
+    corrector:corregir_texto('on est allée', C),
+    C == "on est allée".
+
+test(on_plural_femenino) :-
+    corrector:corregir_texto('on est allées', C),
+    C == "on est allées".
+
+% Persona del auxiliar con être.
+test(auxiliar_etre_persona_incorrecta) :-
+    corrector:corregir_texto('il es allé', C),
+    C == "il est allé".
+
+test(auxiliar_etre_plural_incorrecto) :-
+    corrector:corregir_texto('ils est allé', C),
+    C == "ils sont allés".
+
+% Dirección avoir -> être con participio ya concordado.
+test(direccion_avoir_etre_plural) :-
+    corrector:corregir_texto('nous avons allé', C),
+    C == "nous sommes allés".
+
+% Concordancia del participio.
+test(participio_genero_incorrecto) :-
+    corrector:corregir_texto('il est allée', C),
+    C == "il est allé".
+
+test(participio_numero_incorrecto) :-
+    corrector:corregir_texto('j\'ai allés', C),
+    C == "je suis allé".
+
+test(participio_femenino_con_auxiliar_incorrecto) :-
+    corrector:corregir_texto('j\'ai allée', C),
+    C == "je suis allée".
+
+test(participio_femenino_valido) :-
+    corrector:corregir_texto('je suis allée', C),
+    C == "je suis allée".
+
+% Verbos irregulares de être.
+test(irregular_venir) :-
+    corrector:corregir_texto('elle a venu', C),
+    C == "elle est venue".
+
+test(irregular_naitre) :-
+    corrector:corregir_texto('il a né', C),
+    C == "il est né".
+
+test(irregular_mourir) :-
+    corrector:corregir_texto('elle a mort', C),
+    C == "elle est morte".
+
+test(irregular_rester) :-
+    corrector:corregir_texto('il a resté', C),
+    C == "il est resté".
+
+% Verbos de avoir con auxiliar correcto no se tocan.
+test(avoir_etre_participio) :-
+    corrector:corregir_texto('il a été', C),
+    C == "il a été".
+
+test(avoir_avoir_participio) :-
+    corrector:corregir_texto('elle a eu', C),
+    C == "elle a eu".
+
+% El corrector conserva mayúscula y puntuación.
+test(preserva_mayuscula_puntuacion) :-
+    corrector:corregir_texto('Il a allé.', C),
+    C == "Il est allé.".
+
+test(preserva_fusion_mayuscula) :-
+    corrector:corregir_texto('J\'ai allé.', C),
+    C == "Je suis allé.".
+
+% Aplicar la corrección dos veces no cambia el resultado.
+test(idempotente) :-
+    corrector:corregir_texto('elle a allé', C1),
+    corrector:corregir_texto(C1, C2),
+    C2 == C1.
+
+% API: dos diagnósticos con spans de caracteres disjuntos.
+test(api_dos_hallazgos) :-
+    api:diagnosticar('elle a allé',
+        resultado([diagnostico(passe_compose, span(1, 2, _, _), _, _, _, _),
+                   diagnostico(passe_compose, span(2, 3, _, _), _, _, _, _)],
+                  C)),
+    C == "elle est allée".
+
+test(api_jai_span_fusionado) :-
+    api:diagnosticar('j\'ai allé',
+        resultado([diagnostico(passe_compose, span(0, 1, _, _), _, _, _, _)],
+                  C)),
+    C == "je suis allé".
+
+:- end_tests(passe_compose_borde).

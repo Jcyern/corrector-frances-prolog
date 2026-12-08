@@ -48,9 +48,9 @@ hallazgos_verbo(SN,
     ;   HA = []
     ),
     (   Tipo == etre
-    ->  (   participio_ok(Lemma, PartF, GenS, NumS)
+    ->  (   participio_ok(Lemma, PartF, Pron, GenS, NumS)
         ->  HP = []
-        ;   participio_ok_forma(Lemma, GenS, NumS, PartOk),
+        ;   participio_ok_forma(Lemma, Pron, GenS, NumS, PartOk),
             HP = [hallazgo(passe_compose, IP, FP, [PartOk])]
         )
     ;   HP = []
@@ -77,18 +77,28 @@ reemplazo_aux(Pron, span(I, F), span(I2, F2), AuxOk, Reemplazo) :-
     ;   Reemplazo = [AuxOk]
     ).
 
-% participio_ok(+Lemma, +Forma, +Genero, +Numero)
-% Con género desconocido (je/tu/nous/vous/on) se acepta cualquier género para
-% ese número: "je suis allé" y "je suis allée" son ambos correctos.
-participio_ok(Lemma, Forma, desconocido, Num) :-
+% participio_ok(+Lemma, +Forma, +Pron, +Genero, +Numero)
+% "vous" puede ser singular de cortesía o plural, y "on" puede referirse a
+% "nosotros": en ambos se acepta cualquier forma del participio.
+% Con género desconocido (je/tu/nous) se acepta cualquier género para ese
+% número: "je suis allé" y "je suis allée" son ambos correctos.
+participio_ok(Lemma, Forma, vous, _, _) :-
+    participio(Lemma, Forma, _, _).
+participio_ok(Lemma, Forma, on, _, _) :-
+    participio(Lemma, Forma, _, _).
+participio_ok(Lemma, Forma, _, desconocido, Num) :-
     participio(Lemma, Forma, _, Num).
-participio_ok(Lemma, Forma, Genero, Num) :-
+participio_ok(Lemma, Forma, _, Genero, Num) :-
     participio(Lemma, Forma, Genero, Num).
 
-% participio_ok_forma(+Lemma, +Genero, +Numero, -Forma)
+% participio_ok_forma(+Lemma, +Pron, +Genero, +Numero, -Forma)
 % Forma de reemplazo cuando la del texto no es válida. Sin género conocido se
-% usa el masculino.
-participio_ok_forma(Lemma, desconocido, Num, Forma) :-
+% usa el masculino; "vous" y "on" no llegan aquí porque aceptan cualquier forma.
+participio_ok_forma(Lemma, vous, _, _, Forma) :-
+    participio(Lemma, Forma, m, pl).
+participio_ok_forma(Lemma, on, _, _, Forma) :-
+    participio(Lemma, Forma, m, sg).
+participio_ok_forma(Lemma, _, desconocido, Num, Forma) :-
     participio(Lemma, Forma, m, Num).
-participio_ok_forma(Lemma, Genero, Num, Forma) :-
+participio_ok_forma(Lemma, _, Genero, Num, Forma) :-
     participio(Lemma, Forma, Genero, Num).
