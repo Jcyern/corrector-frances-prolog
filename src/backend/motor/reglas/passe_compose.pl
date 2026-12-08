@@ -7,12 +7,12 @@
 % Hallazgos = [hallazgo(passe_compose, TokIni, TokFin, [Reemplazo])]
 %
 % Regla: en un verbo compuesto (auxiliar + participio) el auxiliar debe ser el
-% que corresponde al verbo según su clase (être o avoir) y, con être, el
-% participio concuerda con el sujeto en género y número.
+% que corresponde al verbo según su clase (être o avoir) y concordar con el
+% sujeto. Con être, además, el participio concuerda en género y número.
 %
-% Alcance seguro: solo se revisan los verbos que exigen être. La dirección
-% contraria (être + verbo de avoir, "je suis mangé") es ambigua con la pasiva y
-% se deja fuera.
+% La dirección être + verbo de avoir ("je suis mangé") es ambigua con la pasiva
+% y no se toca: con avoir solo se corrige la persona del auxiliar cuando el
+% token ya es una forma de avoir ("tu a mangé" -> "tu as mangé").
 %
 % Se pueden emitir dos hallazgos sobre la misma oración, con spans disjuntos:
 % uno para el auxiliar y otro para el participio. El corrector los compone.
@@ -36,22 +36,36 @@ hallazgos_verbo(SN,
                 aux(AuxF, _, _, _, span(IA, FA)),
                 part(PartF, Lemma, _, _, span(IP, FP)),
                 Hallazgos) :-
-    auxiliar(Lemma, etre),
+    auxiliar(Lemma, Tipo),
     SN = sn(Pron, NumS, PerS, span(IS, FS)),
     genero_pronombre(Pron, GenS),
-    conj(etre, presente, indicativo, NumS, PerS, AuxOk),
+    conj(Tipo, presente, indicativo, NumS, PerS, AuxOk),
     (   AuxF == AuxOk
     ->  HA = []
-    ;   reemplazo_aux(Pron, span(IS, FS), span(IA, FA), AuxOk, Rep),
+    ;   aux_seguro(Tipo, AuxF)
+    ->  reemplazo_aux(Pron, span(IS, FS), span(IA, FA), AuxOk, Rep),
         HA = [hallazgo(passe_compose, IA, FA, Rep)]
+    ;   HA = []
     ),
-    (   participio_ok(Lemma, PartF, GenS, NumS)
-    ->  HP = []
-    ;   participio_ok_forma(Lemma, GenS, NumS, PartOk),
-        HP = [hallazgo(passe_compose, IP, FP, [PartOk])]
+    (   Tipo == etre
+    ->  (   participio_ok(Lemma, PartF, GenS, NumS)
+        ->  HP = []
+        ;   participio_ok_forma(Lemma, GenS, NumS, PartOk),
+            HP = [hallazgo(passe_compose, IP, FP, [PartOk])]
+        )
+    ;   HP = []
     ),
     append(HA, HP, Hallazgos),
     Hallazgos \== [].
+
+% aux_seguro(+Tipo, +FormaDelTexto)
+% Con être cualquier forma distinta de la esperada es un error (auxiliar
+% equivocado o persona equivocada). Con avoir solo se corrige la persona si el
+% token es una forma de avoir: "tu a mangé" -> "tu as mangé". Si es una forma
+% de être ("je suis mangé") puede ser pasiva y no se toca.
+aux_seguro(etre, _).
+aux_seguro(avoir, AuxF) :-
+    forma_auxiliar(AuxF, avoir, _, _).
 
 % reemplazo_aux(+Pron, +SpanSujeto, +SpanAux, +AuxOk, -Reemplazo)
 % Con "j'ai" el sujeto y el auxiliar comparten span porque el tokenizador deja

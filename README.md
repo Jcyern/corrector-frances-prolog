@@ -93,6 +93,7 @@ errores detectables.
    | `il a allé` | Detecta `passe_compose` y corrige a `il est allé` |
    | `elle a allé` | Detecta `passe_compose` y corrige a `elle est allée` |
    | `j'ai allé` | Detecta `passe_compose` y corrige a `je suis allé` |
+   | `tu a mangé` | Detecta `passe_compose` y corrige a `tu as mangé` |
    | `j'ai 25 ans` | "No se detectaron errores de francés" |
 
    El catálogo de errores que reconoce el motor está en:

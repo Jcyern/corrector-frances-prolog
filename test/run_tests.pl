@@ -857,4 +857,23 @@ test(catalogo_incluye_passe_compose) :-
     errores:error_titulo(passe_compose, 'Error de passé composé'),
     errores:error_ejemplo(passe_compose, 'j\'ai allé', 'je suis allé').
 
+% Con avoir también se corrige la persona del auxiliar, siempre que el token ya
+% sea una forma de avoir.
+test(corrige_auxiliar_avoir_persona) :-
+    corrector:corregir_texto('tu a mangé', C),
+    C == "tu as mangé".
+
+test(corrige_auxiliar_avoir_tercera) :-
+    corrector:corregir_texto('il ai mangé', C),
+    C == "il a mangé".
+
+test(acepta_avoir_correcto) :-
+    corrector:corregir_texto('ils ont mangé', C),
+    C == "ils ont mangé".
+
+% "je suis mangé" puede ser pasiva: no se marca.
+test(no_marca_posible_pasiva) :-
+    corrector:corregir_texto('je suis mangé', C),
+    C == "je suis mangé".
+
 :- end_tests(passe_compose_regla).

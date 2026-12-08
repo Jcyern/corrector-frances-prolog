@@ -38,9 +38,9 @@ error_info(concordancia_sv,
 
 % Error de passé composé: auxiliar incorrecto y concordancia del participio.
 error_info(passe_compose,
-    'Error de passé composé: el auxiliar debe ser "être" con los verbos de movimiento o cambio de estado, y el participio concuerda con el sujeto.',
-    'Ejemplo: "il a allé" -> "il est allé"; "elle a allé" -> "elle est allée"; "j\'ai allé" -> "je suis allé".',
-    'avoir + participio -> être + participio (con concordancia)',
+    'Error de passé composé: el auxiliar debe ser el correcto (être con los verbos de movimiento o cambio de estado, avoir con el resto) y concordar con el sujeto; con être el participio concuerda.',
+    'Ejemplo: "il a allé" -> "il est allé"; "elle a allé" -> "elle est allée"; "tu a mangé" -> "tu as mangé"; "j\'ai allé" -> "je suis allé".',
+    'auxiliar correcto + participio (con concordancia si es être)',
     'Corrige: J\'ai allé -> Je suis allé').
 
 % --- Metadatos para el catálogo de errores del frontend ---
