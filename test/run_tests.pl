@@ -16,6 +16,7 @@
 :- catch(use_module('../src/backend/gramatica/gramatica.pl'),
          error(existence_error(source_sink, _), _),
          true).
+:- use_module('../src/backend/gramatica/ast_gram.pl').
 
 :- begin_tests(tokenizar).
 
@@ -624,3 +625,74 @@ test(corrige_encadenado_je_est_edad) :-
     C == "j'ai 25 ans".
 
 :- end_tests(concordancia_sv).
+
+:- begin_tests(ast_gram).
+
+% AST de referencia para "il faut que tu viens".
+ast_ejemplo(
+    oracion(
+        sn(il, sg, 3, span(0, 1)),
+        sv(verbo(faut, falloir, presente, indicativo, sg, 3, span(1, 2)),
+           sg, 3, span(1, 2)),
+        sub(que,
+            oracion(
+                sn(tu, sg, 2, span(3, 4)),
+                sv(verbo(viens, venir, presente, indicativo, sg, 1, span(4, 5)),
+                   sg, 1, span(4, 5)),
+                ninguno,
+                span(3, 5)),
+            span(2, 5)),
+        span(0, 5))).
+
+test(ast_span_oracion) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_span(AST, span(0, 5)).
+
+test(ast_span_verbo_subordinado, [nondet]) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_nodos(AST, verbo(_, venir, _, _, _, _, Span)),
+    Span == span(4, 5).
+
+test(ast_hijos_oracion_sin_sub, [nondet]) :-
+    ast_gram:ast_hijos(
+        oracion(sn(je, sg, 1, span(0, 1)),
+                sv(verbo(parle, parler, presente, indicativo, sg, 1, span(1, 2)),
+                   sg, 1, span(1, 2)),
+                ninguno,
+                span(0, 2)),
+        [SN, SV]),
+    SN = sn(je, _, _, _),
+    SV = sv(verbo(parle, _, _, _, _, _, _), _, _, _).
+
+test(ast_hijos_oracion_con_sub) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_hijos(AST, Hijos),
+    length(Hijos, 3),
+    member(sub(que, _, _), Hijos).
+
+test(ast_hijos_hoja) :-
+    ast_gram:ast_hijos(verbo(faut, falloir, presente, indicativo, sg, 3,
+                             span(1, 2)),
+                       []).
+
+test(ast_hijos_ninguno) :-
+    ast_gram:ast_hijos(ninguno, []).
+
+test(ast_nodos_incluye_raiz, [nondet]) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_nodos(AST, AST).
+
+test(ast_nodos_encuentra_sub, [nondet]) :-
+    ast_ejemplo(AST),
+    ast_gram:ast_nodos(AST, sub(que, _, _)).
+
+test(ast_nodos_encuentra_dos_oraciones) :-
+    ast_ejemplo(AST),
+    findall(S, ast_gram:ast_nodos(AST, oracion(_, _, _, S)), Spans),
+    Spans == [span(0, 5), span(3, 5)].
+
+% Un funtor que no está en la tabla falla, igual que el antiguo span_de/3.
+test(ast_span_desconocido_falla, [fail]) :-
+    ast_gram:ast_span(nodo_raro(a, b), _).
+
+:- end_tests(ast_gram).

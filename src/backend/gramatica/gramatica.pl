@@ -2,6 +2,7 @@
 
 :- use_module('../conocimiento/lexico').
 :- use_module('../conocimiento/conjugaciones').
+:- use_module(ast_gram).
 
 % parsear(+Toks, -AST)
 %   Toks = [tok(Palabra, TokIni, TokFin, CharIni, CharFin)]
@@ -31,8 +32,9 @@ parsear(Toks, AST) :-
     ).
 
 % contiene_sub(+AST): ¿hay una subordinada en algún punto del árbol?
-contiene_sub(sub(_, _, _)).
-contiene_sub(oracion(_, _, Sub, _)) :- contiene_sub(Sub).
+% El recorrido lo aporta ast_gram; así un nodo nuevo solo se declara allí.
+contiene_sub(AST) :-
+    once(ast_gram:ast_nodos(AST, sub(_, _, _))).
 
 % --- Gramática (DCG) ---
 
@@ -78,8 +80,7 @@ rasgos_verbo(Forma, desc, desc, desc, desc, desc) :-
     \+ conj(_, _, _, _, _, Forma).
 
 % --- Spans ---
-
-span_de(oracion(_, _, _, span(I, F)), I, F).
-span_de(sn(_, _, _, span(I, F)), I, F).
-span_de(sv(_, _, _, span(I, F)), I, F).
-span_de(sub(_, _, span(I, F)), I, F).
+% La tabla de spans vive en ast_gram. Esta fachada conserva el nombre local
+% que usan las acciones de la DCG.
+span_de(Nodo, I, F) :-
+    ast_gram:ast_span(Nodo, span(I, F)).
