@@ -24,6 +24,9 @@ ast_span(oracion(_, _, _, S), S).
 ast_span(sn(_, _, _, S), S).
 ast_span(sv(_, _, _, S), S).
 ast_span(verbo(_, _, _, _, _, _, S), S).
+ast_span(verbo_compuesto(_, _, S), S).
+ast_span(aux(_, _, _, _, S), S).
+ast_span(part(_, _, _, _, S), S).
 ast_span(sub(_, _, S), S).
 
 % ast_hijos(+Nodo, -Hijos)
@@ -33,8 +36,12 @@ ast_hijos(oracion(SN, SV, ninguno, _), [SN, SV]).
 ast_hijos(oracion(SN, SV, Sub, _), [SN, SV, Sub]) :-
     Sub = sub(_, _, _).
 ast_hijos(sn(_, _, _, _), []).
+ast_hijos(sv(verbo_compuesto(Aux, Part, _), _, _, _), [Aux, Part]).
 ast_hijos(sv(Verbo, _, _, _), [Verbo]).
 ast_hijos(verbo(_, _, _, _, _, _, _), []).
+ast_hijos(verbo_compuesto(Aux, Part, _), [Aux, Part]).
+ast_hijos(aux(_, _, _, _, _), []).
+ast_hijos(part(_, _, _, _, _), []).
 ast_hijos(sub(_, Oracion, _), [Oracion]).
 ast_hijos(ninguno, []).
 

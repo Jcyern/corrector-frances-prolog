@@ -695,4 +695,40 @@ test(ast_nodos_encuentra_dos_oraciones) :-
 test(ast_span_desconocido_falla, [fail]) :-
     ast_gram:ast_span(nodo_raro(a, b), _).
 
+% --- Verbo compuesto (auxiliar + participio) ---
+
+ast_compuesto(
+    oracion(
+        sn(il, sg, 3, span(0, 1)),
+        sv(verbo_compuesto(
+               aux(a, avoir, sg, 3, span(1, 2)),
+               part(allé, aller, m, sg, span(2, 3)),
+               span(1, 3)),
+           sg, 3, span(1, 3)),
+        ninguno,
+        span(0, 3))).
+
+test(ast_span_verbo_compuesto, [nondet]) :-
+    ast_compuesto(AST),
+    ast_gram:ast_nodos(AST, VC),
+    VC = verbo_compuesto(_, _, span(1, 3)).
+
+test(ast_span_aux_y_part, [nondet]) :-
+    ast_compuesto(AST),
+    ast_gram:ast_nodos(AST, aux(a, avoir, sg, 3, span(1, 2))),
+    ast_gram:ast_nodos(AST, part(allé, aller, m, sg, span(2, 3))).
+
+test(ast_hijos_sv_compuesto, [nondet]) :-
+    ast_compuesto(AST),
+    AST = oracion(_, SV, _, _),
+    ast_gram:ast_hijos(SV, [Aux, Part]),
+    Aux = aux(a, avoir, _, _, _),
+    Part = part(allé, aller, _, _, _).
+
+test(ast_hijos_aux_hoja) :-
+    ast_gram:ast_hijos(aux(a, avoir, sg, 3, span(1, 2)), []).
+
+test(ast_hijos_part_hoja) :-
+    ast_gram:ast_hijos(part(allé, aller, m, sg, span(2, 3)), []).
+
 :- end_tests(ast_gram).
